@@ -32,10 +32,10 @@ segurança/testes/evals. O CI está verde em Python 3.9, 3.12 e 3.13.
 
 | ID | Sev. | Achado | Arquivo |
 | --- | --- | --- | --- |
-| F1 | P0 | CSV grava `instagram.com` como site; XLSX grava `Sem site` | `planilha.py:67`, `csv_formatado.py:101` |
+| F1 | P0 | ~~CSV grava `instagram.com` como site; XLSX grava `Sem site`~~ **Corrigido na v2.1.2** | `planilha.py`, `csv_formatado.py`, `site_utils.py` |
 | F2 | P1 | `csv` novo não deduplica; lead repetido entra duas vezes | `planilha.py:175` |
 | F3 | P1 | `% sem site funcional` ignora “Site sem HTTPS; não responsivo” | `csv_formatado.py:230` |
-| F4 | P1 | `check_site` permite localhost/IP privado e redireciona para eles (SSRF) | `check_site.py:32`, `:77` |
+| F4 | P1 | ~~`check_site` permite localhost/IP privado e redireciona para eles (SSRF)~~ **Corrigido na v2.1.2** | `check_site.py` |
 | F5 | P1 | Apóstrofo de proteção (`'=...`) fica visível no CSV | `planilha.py:46` |
 | F6 | P1 | Testes não avaliam fórmulas; só comparam texto | `tests/test_smoke.py` |
 | F7 | P1 | Não há eval automático de comportamento | `evals/casos.md` |
@@ -64,6 +64,10 @@ Correção: uma única função de domínio (ou `planilha.extrair_dominio` impor
 a lista) usada por CSV e XLSX; se for rede social/agregador, retornar vazio.
 Teste: `instagram.com`, `linktr.ee`, `wa.me`, `ifood.com.br`, `doctoralia.com.br`
 devem virar `Sem site` nos dois arquivos.
+
+**Status: corrigido na v2.1.2.** A regra de domínio foi para `scripts/site_utils.py`,
+usado por `planilha.py` e `csv_formatado.py`. A comparação agora também pega
+subdomínios (ex.: `m.facebook.com`). Testes: `TestSitesNaoProprios`.
 
 ### F2 — `csv` novo não deduplica (P1)
 
@@ -96,6 +100,13 @@ Correção: resolver o host, bloquear loopback/privado/link-local/reservado e
 instalar um `HTTPRedirectHandler` que valide cada salto. Teste sem rede para
 `127.0.0.1`, `localhost`, `10.0.0.1`, `169.254.169.254` e redirect para
 `127.0.0.1`. Não bloquear domínio público legítimo.
+
+**Status: corrigido na v2.1.2.** `motivo_bloqueio()` valida o host antes da
+conexão (IP literal, `localhost`, nome sem ponto e resultado do DNS, incluindo
+IPv4-mapeado em IPv6). `_RedirectSeguro` valida cada redirect. Bloqueado
+retorna `bloqueado: true` e `verificado: false`, nunca `fora_do_ar`. Limite
+conhecido: não há pinning de IP, então um DNS que muda entre a validação e a
+conexão (DNS rebinding) ainda não é coberto. Testes: `TestSSRFCheckSite`.
 
 ### F5 — Apóstrofo visível (P1)
 

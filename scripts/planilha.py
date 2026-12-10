@@ -20,6 +20,8 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from site_utils import extrair_dominio
+
 CSV_HEADERS = ["Empresa", "WhatsApp", "Localização", "Evidência", "Site", "Diagnóstico"]
 
 
@@ -64,16 +66,6 @@ def apenas_digitos(valor):
     return re.sub(r"\D", "", valor or "")
 
 
-def extrair_dominio(site):
-    texto = limpar(site)
-    if not texto or normalizar_chave(texto) in {"sem site", "nao tem site", "-"}:
-        return ""
-    texto = re.sub(r"^[a-z]+://", "", texto, flags=re.IGNORECASE)
-    texto = re.sub(r"^www\.", "", texto, flags=re.IGNORECASE)
-    texto = re.split(r"[/?#]", texto, maxsplit=1)[0].strip().rstrip(".")
-    if "." not in texto or " " in texto:
-        return ""
-    return texto.lower()
 
 
 def copia_disponivel(saida):

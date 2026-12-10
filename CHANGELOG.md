@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.2
+
+- Corrige CSV e XLSX divergirem para redes sociais: a regra de domínio agora
+  fica em `scripts/site_utils.py` e é usada pelos dois formatos. Instagram,
+  linktr.ee, wa.me, ifood.com.br e doctoralia.com.br viram `Sem site` nos dois.
+- `check_site.py`: bloqueia localhost, IP privado, loopback, link-local,
+  reservado e multicast, inclusive em redirects. Esses casos viram
+  `bloqueado` e `não verificado`, nunca `fora do ar`.
+- Testes novos para F1 e F4, sem rede real (DNS e conexão mockados); a suíte
+  passa de 16 para 25 testes.
+
 ## 2.1.1
 
 - Corrige dedupe que tratava telefone/site vazios como chave e descartava leads
