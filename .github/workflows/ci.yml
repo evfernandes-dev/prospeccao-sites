@@ -1,4 +1,4 @@
-name: CI
+﻿name: CI
 
 on:
   push:
@@ -12,6 +12,8 @@ jobs:
           - python-version: "3.9"
             os: ubuntu-22.04
           - python-version: "3.12"
+            os: ubuntu-latest
+          - python-version: "3.13"
             os: ubuntu-latest
     runs-on: ${{ matrix.os }}
     steps:

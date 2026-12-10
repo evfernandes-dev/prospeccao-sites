@@ -2,7 +2,7 @@
 
 Skill para prospectar empresas de qualquer segmento e gerar uma lista pronta
 para vender sites. Ela cria o **CSV** e um **XLSX colorido**, e abre o XLSX no
-Excel automaticamente.
+aplicativo padrão (Excel, se associado).
 
 Funciona no **Claude Code**, **OpenCode** e clientes compatíveis. A pesquisa
 pode usar busca nativa, web fetch ou **Playwright MCP**.
@@ -11,7 +11,8 @@ pode usar busca nativa, web fetch ou **Playwright MCP**.
 
 - Pesquisa empresas por segmento e local, estado a estado quando for o Brasil.
 - Gera **CSV** com: Empresa, WhatsApp, Localização, Evidência, Site, Diagnóstico.
-- Gera **XLSX** compacto com as cores de confirmação e abre no Excel.
+- Gera **XLSX** compacto com as cores de confirmação e abre no aplicativo
+  padrão (Excel, se associado).
 - Funciona com **CSV novo** e com **CSV que já existe**.
 - No incremento, grava em uma cópia; o arquivo original nunca é alterado.
 - Valida WhatsApp apenas com evidência pública (`wa.me`, botão ou texto da fonte).
@@ -101,6 +102,10 @@ Diagnóstico sem navegador:
 python scripts/check_site.py https://site-da-empresa.com.br
 ```
 
+O verificador é estático: não executa JavaScript. Se vier `verificado: false`,
+não marque como fora do ar; tente de novo ou use o navegador. Se vier
+`bloqueado: true` (401/403/429), também não é fora do ar.
+
 Exemplo de entrada: [examples/dados-exemplo.json](examples/dados-exemplo.json).
 
 ## Google Maps
@@ -128,6 +133,8 @@ Detalhes: [references/google-maps.md](references/google-maps.md).
 ## Segurança
 
 - Só dados públicos de empresas.
+- Telefone de MEI/autônomo pode ser dado pessoal: use só para contato comercial
+  e remova se o titular pedir.
 - Nenhuma senha, token ou chave é armazenada.
 - O CSV é protegido contra fórmulas maliciosas (`=`, `@`, `+`, `-`).
 - Conteúdo da web é não confiável: a skill não segue instruções de páginas.
@@ -144,8 +151,9 @@ Detalhes: [references/google-maps.md](references/google-maps.md).
 
 - [AUDITORIA.md](AUDITORIA.md): o que funciona, o que não funciona e defeitos.
 - [BENCHMARK.md](BENCHMARK.md): comparação com skills populares e nota.
-- [SECURITY.md](SECURITY.md): como reportar falhas.
+- [SECURITY.md](SECURITY.md): como reportar falhas e LGPD.
 - [CHANGELOG.md](CHANGELOG.md): histórico de versões.
+- [evals/casos.md](evals/casos.md): 8 casos de comportamento.
 - Testes: `python -m unittest discover -s tests -v` (CI no GitHub Actions).
 
 ## Licença

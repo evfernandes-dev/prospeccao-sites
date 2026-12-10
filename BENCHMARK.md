@@ -1,6 +1,8 @@
 # Benchmark: prospeccao-sites vs skills populares
 
-Data: 10/12/2026. Estrelas mudam; os números são um retrato do dia.
+Data: 10/12/2026. Estrelas coletadas com `gh search repos --sort stars` na
+data; números mudam. Comparar um repo novo de nicho com frameworks de
+centenas de milhares de estrelas mede adoção, não qualidade.
 
 ## Repositórios analisados
 
@@ -34,21 +36,21 @@ Data: 10/12/2026. Estrelas mudam; os números são um retrato do dia.
 | `SKILL.md` padrão | Sim |
 | README básico | Sim |
 | CSV + XLSX com cores | Sim |
-| Abre no Excel | Sim |
+| Abre no app padrão (Excel) | Sim |
 | CSV novo/existente/incremento | Sim |
 | Google Maps opcional | Sim |
 | References | Sim (`references/google-maps.md`) |
 | Scripts | Sim (`planilha.py`, `csv_formatado.py`, `check_site.py`) |
 | Testes | Sim (`tests/`) |
-| CI | Sim (GitHub Actions, Python 3.9 e 3.12) |
+| CI | Sim (GitHub Actions, Python 3.9, 3.12 e 3.13) |
 | Segurança documentada | Sim (`SECURITY.md`, `AUDITORIA.md`) |
 | Proteção contra fórmula no CSV | Sim |
 | Proteção contra prompt injection | Regra explícita; não é sandbox técnico |
 | Changelog | Sim |
 | Exemplo de entrada | Sim (`examples/`) |
-| Evals de skill | Não |
+| Evals de skill | Manual (8 casos em `evals/`) |
 | Plugin/marketplace | Não |
-| Release/tag | Sim (v2.1.0) |
+| Release/tag | Sim (v2.1.1) |
 | Tópicos no GitHub | Sim |
 | Adoção/comunidade | Inicial (0 estrelas) |
 
@@ -65,20 +67,25 @@ A nota abaixo é de qualidade e segurança para o nicho, não de popularidade.
 | Compatibilidade | 8,0 | Claude Code/OpenCode/MCP; falta manifest de plugin |
 | Manutenção | 8,5 | Scripts limpos, versão, changelog; release recém-criada |
 | Comunidade | 1,0 | Repositório novo, sem estrelas ou issues |
-| **Qualidade/segurança** | **8,4/10** | **Boa para uso real no nicho** |
+| **Autoavaliação pós-correções** | **8,4/10** | **Boa para uso real no nicho** |
+| **Auditoria externa (v2.1.0)** | **6,5/10** | **P0 de dedupe e resumo; corrigidos na v2.1.1** |
 | **Adoção** | **2,0/10** | **Precisa de distribuição e prova social** |
 
-Antes da auditoria a nota de qualidade era cerca de 7,0. Depois das correções,
-testes e documentação, ficou em cerca de 8,4.
+## Auditoria externa
+
+Em 10/12/2026, uma auditoria externa da v2.1.0 deu **6,5/10**. Os P0 eram:
+dedupe com telefone/site vazios, fórmula do Resumo contando evidência sem
+telefone e conexão/timeout marcado como fora do ar. A v2.1.1 corrigiu os três,
+adicionou testes e reescreveu este documento com fonte. A nota da v2.1.1 ainda
+depende de nova auditoria; a autoavaliação de 8,4 não substitui a externa.
 
 ## O que falta para ser completa
 
-1. **Evals de skill** — casos com pedido real, saída esperada, contagem de
-   leads, cores e diagnóstico. Os melhores repositórios medem comportamento,
-   não só código.
+1. **Evals automáticos** — há 8 casos manuais em `evals/casos.md`; falta um
+   runner que execute o agente e compare a saída automaticamente.
 2. **Manifest de plugin/marketplace** — facilitar instalação em um comando no
    Claude Code e em marketplaces de skills.
-3. **Distribuição e prova social** — release `v2.1.0` e topics publicados;
+3. **Distribuição e prova social** — release `v2.1.1` e topics publicados;
    falta divulgação e uso por terceiros.
 4. **Demo** — um GIF ou print do CSV e do XLSX colorido aumenta a confiança.
 5. **Verificação de CNPJ/situação cadastral** — hoje a skill confia no que a
@@ -101,5 +108,6 @@ testes e documentação, ficou em cerca de 8,4.
 ## Conclusão
 
 A prospeccao-sites está acima da média em documentação, segurança e cuidado
-com o arquivo do usuário. Para o nicho, é uma skill completa e utilizável. Para
-competir com as mais usadas, faltam evals, plugin/marketplace e prova social.
+com o arquivo do usuário. A auditoria externa deu 6,5/10 na v2.1.0; a v2.1.1
+corrigiu os P0, mas ainda precisa de nova auditoria, evals automáticos,
+plugin/marketplace e prova social.

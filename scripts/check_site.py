@@ -1,12 +1,13 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """Checa disponibilidade, HTTPS e viewport de um site e devolve JSON.
 
 Uso:
     python check_site.py https://exemplo.com.br
 
 Regras:
-- Erro de conexao ou status 5xx: Site fora do ar.
+- Status 5xx: Site fora do ar.
 - Certificado SSL invalido: Certificado SSL invalido.
+- Erro de conexao, DNS ou timeout: nao verificado (nao marque fora do ar).
 - URL final sem https: Site sem HTTPS.
 - Sem meta viewport: nao responsivo.
 - 401/403/429: bloqueado (nao trate como fora do ar).
@@ -93,6 +94,7 @@ def coletar(url, timeout=15):
             "https": https,
             "viewport": viewport,
             "fora_do_ar": False,
+            "verificado": True,
             "bloqueado": bloqueado,
             "certificado_invalido": False,
             "erro": "",
@@ -110,6 +112,7 @@ def coletar(url, timeout=15):
             "https": https,
             "viewport": None,
             "fora_do_ar": exc.code >= 500,
+            "verificado": True,
             "bloqueado": bloqueado,
             "certificado_invalido": False,
             "erro": erro,
@@ -125,6 +128,7 @@ def coletar(url, timeout=15):
                 "https": True,
                 "viewport": None,
                 "fora_do_ar": False,
+                "verificado": True,
                 "bloqueado": False,
                 "certificado_invalido": True,
                 "erro": str(exc),
@@ -136,11 +140,12 @@ def coletar(url, timeout=15):
             "status": None,
             "https": url.lower().startswith("https://"),
             "viewport": None,
-            "fora_do_ar": True,
+            "fora_do_ar": False,
+            "verificado": False,
             "bloqueado": False,
             "certificado_invalido": False,
             "erro": str(exc),
-            "diagnostico": "Site fora do ar",
+            "diagnostico": "",
         }
     except (TimeoutError, OSError) as exc:
         return {
@@ -149,11 +154,12 @@ def coletar(url, timeout=15):
             "status": None,
             "https": url.lower().startswith("https://"),
             "viewport": None,
-            "fora_do_ar": True,
+            "fora_do_ar": False,
+            "verificado": False,
             "bloqueado": False,
             "certificado_invalido": False,
             "erro": str(exc),
-            "diagnostico": "Site fora do ar",
+            "diagnostico": "",
         }
 
 

@@ -240,7 +240,12 @@ def criar_resumo(wb):
         (3, "Total de leads", "=COUNTA(Leads!A:A)-1", "0"),
         (4, "Leads sem site", '=COUNTIF(Leads!E:E,"Sem site")', "0"),
         (5, "Sites fora do ar", '=COUNTIF(Leads!F:F,"*fora do ar*")', "0"),
-        (6, "WhatsApp com evidência pública", "=COUNTA(Leads!D:D)-1", "0"),
+        (
+            6,
+            "WhatsApp com evidência pública",
+            '=COUNTIFS(Leads!B:B,"?*",Leads!D:D,"?*")-1',
+            "0",
+        ),
         (7, "% sem site funcional", "=IF(B3=0,0,(B4+B5)/B3)", "0.0%"),
     ]
     for linha, rotulo, formula, formato in linhas:

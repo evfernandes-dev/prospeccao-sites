@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.1.1
+
+- Corrige dedupe que tratava telefone/site vazios como chave e descartava leads
+  distintos.
+- Corrige o Resumo para contar WhatsApp só com telefone e evidência.
+- `check_site.py`: conexão/DNS/timeout vira `não verificado`; só 5xx é fora do ar.
+- Corrige a codificação do `AUDITORIA.md`.
+- Adiciona testes de dedupe, CLI, helper de abertura, 4 leads, fórmula do Resumo
+  e timeout/500 do `check_site` (16 testes).
+- Adiciona `evals/casos.md`, seção de LGPD e fonte/data no benchmark.
+
 ## 2.1.0
 
 - Adiciona testes de fumaça e CI para Python 3.9 e 3.12.

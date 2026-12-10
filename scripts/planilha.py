@@ -241,24 +241,34 @@ def comando_csv_adicionar(args):
 
     existentes = ler_csv(entrada)
     novos = carregar_registros(args.dados)
-    chaves_telefone = {
-        (normalizar_chave(registro["empresa"]), apenas_digitos(registro["whatsapp"]))
-        for registro in existentes
-    }
-    chaves_site = {
-        (normalizar_chave(registro["empresa"]), registro["site"]) for registro in existentes
-    }
+    chaves_telefone = set()
+    chaves_site = set()
+    for registro in existentes:
+        nome = normalizar_chave(registro["empresa"])
+        telefone = apenas_digitos(registro["whatsapp"])
+        site = registro["site"]
+        if telefone:
+            chaves_telefone.add((nome, telefone))
+        if site:
+            chaves_site.add((nome, site))
+
     adicionadas = 0
     ignoradas = 0
     for registro in novos:
         nome = normalizar_chave(registro["empresa"])
         telefone = apenas_digitos(registro["whatsapp"])
-        if (nome, telefone) in chaves_telefone or (nome, registro["site"]) in chaves_site:
+        site = registro["site"]
+        duplicado = (bool(telefone) and (nome, telefone) in chaves_telefone) or (
+            bool(site) and (nome, site) in chaves_site
+        )
+        if duplicado:
             ignoradas += 1
             continue
         existentes.append(registro)
-        chaves_telefone.add((nome, telefone))
-        chaves_site.add((nome, registro["site"]))
+        if telefone:
+            chaves_telefone.add((nome, telefone))
+        if site:
+            chaves_site.add((nome, site))
         adicionadas += 1
 
     escrever_csv(existentes, saida)

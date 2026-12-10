@@ -40,7 +40,19 @@ Inclua: versão, comando usado, entrada e saída, e o impacto esperado.
 - O arquivo de entrada nunca é alterado no incremento.
 - Em servidor/headless, use `--nao-abrir`.
 
+## LGPD e dados pessoais
+
+- A skill trabalha com dados comerciais públicos de empresas.
+- Telefone de MEI ou autônomo pode ser dado pessoal. Use apenas para contato
+  comercial legítimo e pare se o titular pedir.
+- Os arquivos gerados ficam na máquina do usuário; a skill não envia dados para
+  servidor próprio nem mantém banco de dados.
+- Retenção: o usuário define. Para remover, apague o arquivo ou a linha.
+- Não colete dados sensíveis, documentos, endereço residencial ou dados de
+  saúde de pessoas físicas.
+- Pedido de remoção: exclua o lead do CSV/XLSX e não o inclua novamente.
+
 ## Dependências
 
-- `openpyxl` (instalada por `requirements.txt`).
+- `openpyxl` e `certifi` (instaladas por `requirements.txt`).
 - Python 3.9+.
