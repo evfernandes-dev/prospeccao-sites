@@ -23,6 +23,8 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
+from site_utils import extrair_dominio
+
 try:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -59,25 +61,6 @@ ALIASES = {
     "diagnostico": {"diagnostico", "motivo", "observacao", "status"},
 }
 
-SITES_NAO_PROPRIOS = {
-    "instagram.com",
-    "facebook.com",
-    "linktr.ee",
-    "linkr.bio",
-    "wa.me",
-    "wa.link",
-    "w.app",
-    "api.whatsapp.com",
-    "contate.me",
-    "bit.ly",
-    "ifood.com.br",
-    "doctoralia.com.br",
-    "tiktok.com",
-    "youtube.com",
-    "linkedin.com",
-}
-
-
 def normalizar_chave(texto):
     texto = unicodedata.normalize("NFKD", texto or "")
     texto = "".join(c for c in texto if not unicodedata.combining(c))
@@ -95,21 +78,6 @@ def texto_seguro(valor):
     texto = limpar(valor)
     if texto.startswith("="):
         texto = "'" + texto
-    return texto
-
-
-def extrair_dominio(site):
-    texto = limpar(site)
-    if not texto or normalizar_chave(texto) in {"sem site", "nao tem site", "-"}:
-        return ""
-    texto = re.sub(r"^[a-z]+://", "", texto, flags=re.IGNORECASE)
-    texto = re.sub(r"^www\.", "", texto, flags=re.IGNORECASE)
-    texto = re.split(r"[/?#]", texto, maxsplit=1)[0].strip().rstrip(".")
-    if "." not in texto or " " in texto:
-        return ""
-    texto = texto.lower()
-    if texto in SITES_NAO_PROPRIOS:
-        return ""
     return texto
 
 

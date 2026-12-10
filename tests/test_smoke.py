@@ -1,9 +1,12 @@
-﻿import json
+﻿import csv
+import io
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
@@ -13,6 +16,7 @@ sys.path.insert(0, str(SCRIPTS))
 import check_site
 import csv_formatado
 import planilha
+import site_utils
 
 
 class TestSegurancaCSV(unittest.TestCase):
@@ -208,8 +212,8 @@ class TestCheckSite(unittest.TestCase):
         )
 
     def test_timeout_nao_verificado(self):
-        with patch(
-            "check_site.urllib.request.urlopen",
+        with patch("check_site.socket.getaddrinfo", return_value=IP_PUBLICO), patch(
+            "check_site._abrir",
             side_effect=urllib.error.URLError("timed out"),
         ):
             info = check_site.coletar("https://example.com", timeout=1)
@@ -219,7 +223,9 @@ class TestCheckSite(unittest.TestCase):
 
     def test_http_500_fora_do_ar(self):
         erro = urllib.error.HTTPError("https://example.com", 500, "erro", {}, None)
-        with patch("check_site.urllib.request.urlopen", side_effect=erro):
+        with patch("check_site.socket.getaddrinfo", return_value=IP_PUBLICO), patch(
+            "check_site._abrir", side_effect=erro
+        ):
             info = check_site.coletar("https://example.com", timeout=1)
         self.assertTrue(info["verificado"])
         self.assertTrue(info["fora_do_ar"])
@@ -354,6 +360,147 @@ class TestAbertura(unittest.TestCase):
         ) as startfile:
             self.assertTrue(csv_formatado.abrir_arquivo("teste.xlsx"))
             startfile.assert_called_once_with("teste.xlsx")
+
+
+class TestSitesNaoProprios(unittest.TestCase):
+    DOMINIOS = ["instagram.com", "linktr.ee", "wa.me", "ifood.com.br", "doctoralia.com.br"]
+
+    def test_redes_e_links_nao_sao_site_proprio(self):
+        for dominio in self.DOMINIOS:
+            with self.subTest(dominio=dominio):
+                self.assertEqual(site_utils.extrair_dominio("https://" + dominio + "/perfil"), "")
+                self.assertEqual(site_utils.extrair_dominio("www." + dominio), "")
+
+    def test_site_proprio_continua_sendo_extraido(self):
+        self.assertEqual(
+            site_utils.extrair_dominio("https://www.clinicaexemplo.com.br/agendar"),
+            "clinicaexemplo.com.br",
+        )
+
+    def test_csv_e_xlsx_mostram_sem_site_para_rede_social(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            dados = Path(pasta) / "dados.json"
+            dados.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Clínica Teste",
+                            "whatsapp": "+55 71 90000-0000",
+                            "localizacao": "Salvador - BA",
+                            "site": "https://instagram.com/clinicateste",
+                            "diagnostico": "",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            registros = planilha.carregar_registros(dados)
+            csv_saida = Path(pasta) / "saida.csv"
+            planilha.escrever_csv(registros, csv_saida)
+            xlsx_saida = Path(pasta) / "saida.xlsx"
+            csv_formatado.gerar_xlsx(registros, xlsx_saida)
+
+            texto_csv = csv_saida.read_text(encoding="utf-8-sig")
+            self.assertNotIn("instagram.com", texto_csv)
+            linhas = list(csv.reader(io.StringIO(texto_csv), delimiter=";"))
+            self.assertEqual(linhas[1][4], "Sem site")
+            self.assertEqual(linhas[1][5], "Sem site")
+
+            from openpyxl import load_workbook
+
+            ws = load_workbook(xlsx_saida)["Leads"]
+            self.assertEqual(ws["E2"].value, "Sem site")
+            self.assertEqual(ws["F2"].value, "Sem site")
+
+
+IP_PUBLICO = [(2, 1, 6, "", ("93.184.216.34", 0))]
+
+
+class _CabecalhosFalsos:
+    def get_content_charset(self):
+        return "utf-8"
+
+
+class _RespostaFalsa:
+    status = 200
+    headers = _CabecalhosFalsos()
+
+    def __init__(self, html=b'<meta name="viewport" content="width=device-width">'):
+        self._html = html
+
+    def geturl(self):
+        return "https://exemplo.com.br/"
+
+    def read(self, _limite=-1):
+        return self._html
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return False
+
+
+class TestSSRFCheckSite(unittest.TestCase):
+    def test_bloqueia_enderecos_internos(self):
+        urls = [
+            "http://127.0.0.1/",
+            "http://localhost/",
+            "http://10.0.0.1/",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://192.168.0.10/",
+            "http://[::1]/",
+            "http://intranet/",
+            "file:///etc/passwd",
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertTrue(check_site.motivo_bloqueio(url))
+
+    def test_coletar_nao_abre_conexao_para_ip_interno(self):
+        with patch("check_site._abrir") as abrir:
+            info = check_site.coletar("http://127.0.0.1:8080/", timeout=1)
+        abrir.assert_not_called()
+        self.assertTrue(info["bloqueado"])
+        self.assertFalse(info["verificado"])
+        self.assertFalse(info["fora_do_ar"])
+        self.assertEqual(info["diagnostico"], "")
+
+    def test_redirect_para_ip_privado_e_bloqueado(self):
+        handler = check_site._RedirectSeguro()
+        requisicao = urllib.request.Request("https://exemplo.com.br/")
+        with self.assertRaises(check_site.BloqueioURL):
+            handler.redirect_request(requisicao, None, 302, "Found", {}, "http://10.0.0.1/admin")
+
+    def test_redirect_para_site_publico_continua(self):
+        handler = check_site._RedirectSeguro()
+        requisicao = urllib.request.Request("https://exemplo.com.br/")
+        with patch("check_site.socket.getaddrinfo", return_value=IP_PUBLICO):
+            nova = handler.redirect_request(
+                requisicao, None, 302, "Found", {}, "https://outro-site.com.br/"
+            )
+        self.assertEqual(nova.full_url, "https://outro-site.com.br/")
+
+    def test_coletar_site_publico_continua_funcionando(self):
+        with patch("check_site.socket.getaddrinfo", return_value=IP_PUBLICO), patch(
+            "check_site._abrir", return_value=_RespostaFalsa()
+        ):
+            info = check_site.coletar("https://exemplo.com.br/", timeout=1)
+        self.assertTrue(info["verificado"])
+        self.assertFalse(info["bloqueado"])
+        self.assertEqual(info["status"], 200)
+        self.assertTrue(info["https"])
+
+    def test_redirect_bloqueado_vira_nao_verificado_e_nao_fora_do_ar(self):
+        bloqueio = check_site.BloqueioURL("http://10.0.0.1/", "endereço privado")
+        with patch("check_site.socket.getaddrinfo", return_value=IP_PUBLICO), patch(
+            "check_site._abrir", side_effect=bloqueio
+        ):
+            info = check_site.coletar("https://exemplo.com.br/", timeout=1)
+        self.assertTrue(info["bloqueado"])
+        self.assertFalse(info["verificado"])
+        self.assertFalse(info["fora_do_ar"])
+        self.assertEqual(info["diagnostico"], "")
 
 
 if __name__ == "__main__":
