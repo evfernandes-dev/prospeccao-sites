@@ -1,0 +1,18 @@
+[
+  {
+    "empresa": "Padaria Exemplo",
+    "whatsapp": "+55 81 91234-5678",
+    "whatsapp_evidencia": "https://wa.me/5581912345678 no site oficial",
+    "localizacao": "Boa Viagem · Recife",
+    "site": "https://www.padariaexemplo.com.br/menu",
+    "diagnostico": "Site sem HTTPS; não responsivo"
+  },
+  {
+    "empresa": "Mercado Sem Site",
+    "whatsapp": "+55 81 3232-1010",
+    "whatsapp_evidencia": "",
+    "localizacao": "Pina · Recife",
+    "site": "",
+    "diagnostico": ""
+  }
+]

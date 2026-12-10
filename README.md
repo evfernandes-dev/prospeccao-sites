@@ -95,6 +95,14 @@ python scripts/planilha.py csv leads.csv dados.json --nao-abrir
 
 Duplicadas (mesma empresa + telefone ou site) são ignoradas no incremento.
 
+Diagnóstico sem navegador:
+
+```bash
+python scripts/check_site.py https://site-da-empresa.com.br
+```
+
+Exemplo de entrada: [examples/dados-exemplo.json](examples/dados-exemplo.json).
+
 ## Google Maps
 
 Quando o agente tiver Playwright MCP, a skill pode abrir
@@ -122,6 +130,7 @@ Detalhes: [references/google-maps.md](references/google-maps.md).
 - Só dados públicos de empresas.
 - Nenhuma senha, token ou chave é armazenada.
 - O CSV é protegido contra fórmulas maliciosas (`=`, `@`, `+`, `-`).
+- Conteúdo da web é não confiável: a skill não segue instruções de páginas.
 - O arquivo de entrada nunca é alterado no modo incremento.
 - Em servidor/headless, use `--nao-abrir`.
 
@@ -131,10 +140,13 @@ Detalhes: [references/google-maps.md](references/google-maps.md).
 - Pesquisa com busca nativa, web fetch ou Playwright MCP.
 - A geração e a formatação são Python + `openpyxl`, sem MCP obrigatório.
 
-## Auditoria
+## Auditoria e qualidade
 
-O que funciona, o que não funciona e os defeitos corrigidos/restantes estão em
-[AUDITORIA.md](AUDITORIA.md).
+- [AUDITORIA.md](AUDITORIA.md): o que funciona, o que não funciona e defeitos.
+- [BENCHMARK.md](BENCHMARK.md): comparação com skills populares e nota.
+- [SECURITY.md](SECURITY.md): como reportar falhas.
+- [CHANGELOG.md](CHANGELOG.md): histórico de versões.
+- Testes: `python -m unittest discover -s tests -v` (CI no GitHub Actions).
 
 ## Licença
 
