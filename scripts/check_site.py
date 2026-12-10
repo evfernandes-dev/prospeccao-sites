@@ -101,7 +101,7 @@ def coletar(url, timeout=15):
             "diagnostico": diagnosticar(status, https, viewport, "", bloqueado),
         }
     except urllib.error.HTTPError as exc:
-        final_url = exc.geturl() or url
+        final_url = getattr(exc, "url", None) or getattr(exc, "filename", None) or url
         https = final_url.lower().startswith("https://")
         bloqueado = exc.code in (401, 403, 429)
         erro = "" if exc.code < 500 else str(exc)
