@@ -150,6 +150,7 @@ Detalhes: [references/google-maps.md](references/google-maps.md).
 ## Auditoria e qualidade
 
 - [AUDITORIA.md](AUDITORIA.md): o que funciona, o que não funciona e defeitos.
+- [AUDITORIA-PROFUNDA.md](AUDITORIA-PROFUNDA.md): auditoria P0/P1/P2 da v2.1.1.
 - [BENCHMARK.md](BENCHMARK.md): comparação com skills populares e nota.
 - [SECURITY.md](SECURITY.md): como reportar falhas e LGPD.
 - [CHANGELOG.md](CHANGELOG.md): histórico de versões.
