@@ -120,7 +120,7 @@ VersÃ£o auditada: 2.1.0
 
 O benchmark completo estÃ¡ em `BENCHMARK.md`. Resumo: a skill estÃ¡ acima da
 mÃ©dia em documentaÃ§Ã£o, seguranÃ§a e cuidado com o arquivo do usuÃ¡rio; faltam
-evals de comportamento, plugin/marketplace, release, demo e prova social.
+evals de comportamento, plugin/marketplace, demo e prova social.
 
 ## ConclusÃ£o
 

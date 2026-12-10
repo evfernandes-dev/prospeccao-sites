@@ -48,8 +48,8 @@ Data: 10/12/2026. Estrelas mudam; os números são um retrato do dia.
 | Exemplo de entrada | Sim (`examples/`) |
 | Evals de skill | Não |
 | Plugin/marketplace | Não |
-| Release/tag | A criar nesta versão |
-| Tópicos no GitHub | A criar nesta versão |
+| Release/tag | Sim (v2.1.0) |
+| Tópicos no GitHub | Sim |
 | Adoção/comunidade | Inicial (0 estrelas) |
 
 ## Nota
@@ -78,9 +78,8 @@ testes e documentação, ficou em cerca de 8,4.
    não só código.
 2. **Manifest de plugin/marketplace** — facilitar instalação em um comando no
    Claude Code e em marketplaces de skills.
-3. **Release e tópicos** — tag `v2.1.0`, release no GitHub e topics
-   (`agent-skills`, `claude-code`, `opencode`, `prospecting`, `leads`, `csv`,
-   `xlsx`).
+3. **Distribuição e prova social** — release `v2.1.0` e topics publicados;
+   falta divulgação e uso por terceiros.
 4. **Demo** — um GIF ou print do CSV e do XLSX colorido aumenta a confiança.
 5. **Verificação de CNPJ/situação cadastral** — hoje a skill confia no que a
    fonte pública mostra.
@@ -103,5 +102,4 @@ testes e documentação, ficou em cerca de 8,4.
 
 A prospeccao-sites está acima da média em documentação, segurança e cuidado
 com o arquivo do usuário. Para o nicho, é uma skill completa e utilizável. Para
-competir com as mais usadas, faltam evals, distribuição (plugin/tópicos) e
-prova social.
+competir com as mais usadas, faltam evals, plugin/marketplace e prova social.
