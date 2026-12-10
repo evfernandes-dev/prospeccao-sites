@@ -77,6 +77,24 @@ Peça em linguagem normal:
 A skill pesquisa, confirma os dados públicos, monta o `dados.json` e roda os
 comandos abaixo por você. Se quiser rodar na mão, é só usar a tabela.
 
+## Google Maps (opcional)
+
+Sim, a skill pode buscar empresas no Google Maps quando o agente tiver
+**Playwright MCP** ou outro navegador:
+
+- abre `https://www.google.com/maps/search/{segmento}+{cidade}`;
+- lê nome, endereço, telefone e site na ficha do lugar;
+- usa o Maps como **descoberta** e confirma os dados no site da empresa;
+- trata Instagram, Facebook, Linktree, iFood e Doctoralia como rede
+  social/agregador, não como site próprio;
+- se o Maps pedir login, mostrar CAPTCHA ou bloquear, volta para a busca web.
+
+O telefone do Maps **não** é evidência de WhatsApp. O verde no WhatsApp continua
+dependendo de um link `wa.me`, `api.whatsapp.com` ou de um botão/texto público
+que diga que o número é WhatsApp.
+
+Passo a passo e comandos de Playwright: [references/google-maps.md](references/google-maps.md).
+
 ## Comandos principais
 
 | Objetivo | Comando |
@@ -148,7 +166,10 @@ Campos aceitos: `empresa` (ou `nome`), `whatsapp` (ou `telefone`), `site`,
   HTTPS/viewport antes de preencher o diagnóstico:
   - `browser_navigate` para abrir a URL;
   - `browser_snapshot` para ler o conteúdo;
-  - `browser_evaluate` para checar `location.protocol` e a meta viewport.
+  - `browser_evaluate` para checar `location.protocol` e a meta viewport;
+  - `browser_find` para localizar telefone, site e endereço no Google Maps.
+- O Google Maps é opcional e usa o mesmo navegador. Veja a seção
+  **Google Maps** acima.
 - A formatação do CSV/XLSX é feita por Python e `openpyxl`, sem depender de
   MCP, navegador ou serviço externo.
 

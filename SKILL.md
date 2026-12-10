@@ -2,9 +2,9 @@
 name: prospeccao-sites
 description: Prospecta empresas de qualquer segmento (clínica, padaria, academia, restaurante, salão etc.) em uma cidade, estado, vários estados ou no Brasil inteiro e gera CSV + XLSX compacto e colorido, com WhatsApp validado por evidência pública, site e diagnóstico. Use quando o usuário pedir para "prospectar empresas", "encontrar padarias/academias/clínicas em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha" ou "leads sem site".
 license: MIT
-compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch ou Playwright MCP).
+compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch ou Playwright MCP). Google Maps é opcional via Playwright MCP/navegador.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   author: evfernandes-dev
 ---
 
@@ -45,6 +45,15 @@ Para cada praça, rode buscas variadas e abra as páginas reais:
 
 Confirme que a empresa fica na localidade pelo endereço publicado. Prefira o
 site próprio do negócio. Não aceite apenas o trecho da busca: abra a página.
+
+**Google Maps (opcional, com Playwright MCP ou navegador):** abra
+`https://www.google.com/maps/search/{segmento}+{cidade}` e use os resultados
+como fonte de descoberta. Abra a ficha do lugar, confirme nome, endereço,
+telefone e site. Se a ficha mostrar Instagram, Facebook, Linktree, iFood ou
+Doctoralia, trate como rede social/agregador, não como site próprio. O telefone
+do Maps não é evidência de WhatsApp. Se o Maps pedir login, mostrar CAPTCHA ou
+bloquear, pare essa fonte e siga com busca web. Detalhes e comandos de
+Playwright em `references/google-maps.md`.
 
 Campos por empresa:
 
@@ -187,6 +196,11 @@ página e conferir:
 - `browser_navigate` para acessar a URL.
 - `browser_snapshot` para ler o conteúdo e achar o contato.
 - `browser_evaluate` para verificar `location.protocol` e a meta viewport.
+- `browser_find` para localizar telefone, site e endereço no Google Maps.
+
+O Google Maps é uma fonte opcional de descoberta. Ele não substitui a busca web
+nem confirma WhatsApp; use o mapa para achar a empresa e depois valide no site
+ou no perfil público. Veja `references/google-maps.md`.
 
 ## Limite do WhatsApp
 
