@@ -50,7 +50,7 @@ centenas de milhares de estrelas mede adoção, não qualidade.
 | Exemplo de entrada | Sim (`examples/`) |
 | Evals de skill | Manual (8 casos em `evals/`) |
 | Plugin/marketplace | Não |
-| Release/tag | Sim (v2.1.1) |
+| Release/tag | Sim (v2.1.2) |
 | Tópicos no GitHub | Sim |
 | Adoção/comunidade | Inicial (0 estrelas) |
 
@@ -68,16 +68,17 @@ A nota abaixo é de qualidade e segurança para o nicho, não de popularidade.
 | Manutenção | 8,5 | Scripts limpos, versão, changelog; release recém-criada |
 | Comunidade | 1,0 | Repositório novo, sem estrelas ou issues |
 | **Autoavaliação pós-correções** | **8,4/10** | **Boa para uso real no nicho** |
-| **Auditoria externa (v2.1.0)** | **6,5/10** | **P0 de dedupe e resumo; corrigidos na v2.1.1** |
+| **Auditoria externa (v2.1.0)** | **6,5/10** | **P0 de dedupe e resumo; corrigidos na v2.1.1; F1/F4 na v2.1.2** |
 | **Adoção** | **2,0/10** | **Precisa de distribuição e prova social** |
 
 ## Auditoria externa
 
 Em 10/12/2026, uma auditoria externa da v2.1.0 deu **6,5/10**. Os P0 eram:
 dedupe com telefone/site vazios, fórmula do Resumo contando evidência sem
-telefone e conexão/timeout marcado como fora do ar. A v2.1.1 corrigiu os três,
-adicionou testes e reescreveu este documento com fonte. A nota da v2.1.1 ainda
-depende de nova auditoria; a autoavaliação de 8,4 não substitui a externa.
+telefone e conexão/timeout marcado como fora do ar. A v2.1.1 corrigiu os três.
+A v2.1.2 corrigiu F1 (site social no CSV vs XLSX) e F4 (SSRF no check_site).
+A nota da v2.1.2 ainda depende de nova auditoria; a autoavaliação de 8,4 não
+substitui a externa.
 
 ## O que falta para ser completa
 
@@ -85,7 +86,7 @@ depende de nova auditoria; a autoavaliação de 8,4 não substitui a externa.
    runner que execute o agente e compare a saída automaticamente.
 2. **Manifest de plugin/marketplace** — facilitar instalação em um comando no
    Claude Code e em marketplaces de skills.
-3. **Distribuição e prova social** — release `v2.1.1` e topics publicados;
+3. **Distribuição e prova social** — release `v2.1.2` e topics publicados;
    falta divulgação e uso por terceiros.
 4. **Demo** — um GIF ou print do CSV e do XLSX colorido aumenta a confiança.
 5. **Verificação de CNPJ/situação cadastral** — hoje a skill confia no que a
@@ -108,6 +109,6 @@ depende de nova auditoria; a autoavaliação de 8,4 não substitui a externa.
 ## Conclusão
 
 A prospeccao-sites está acima da média em documentação, segurança e cuidado
-com o arquivo do usuário. A auditoria externa deu 6,5/10 na v2.1.0; a v2.1.1
-corrigiu os P0, mas ainda precisa de nova auditoria, evals automáticos,
-plugin/marketplace e prova social.
+com o arquivo do usuário. A auditoria externa deu 6,5/10 na v2.1.0; as v2.1.1
+e v2.1.2 corrigiram os P0 e F1/F4, mas ainda precisa de nova auditoria, evals
+automáticos, plugin/marketplace e prova social.

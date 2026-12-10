@@ -6,10 +6,12 @@
   fica em `scripts/site_utils.py` e é usada pelos dois formatos. Instagram,
   linktr.ee, wa.me, ifood.com.br e doctoralia.com.br viram `Sem site` nos dois.
 - `check_site.py`: bloqueia localhost, IP privado, loopback, link-local,
-  reservado e multicast, inclusive em redirects. Esses casos viram
-  `bloqueado` e `não verificado`, nunca `fora do ar`.
+  reservado, CGNAT, multicast e localhost, inclusive em redirects. Esses casos
+  viram `bloqueado` e `não verificado`, nunca `fora do ar`.
 - Testes novos para F1 e F4, sem rede real (DNS e conexão mockados); a suíte
   passa de 16 para 25 testes.
+- Lista de redes/agregadores ampliada (Facebook, Telegram, X/Twitter,
+  Pinterest, Threads).
 
 ## 2.1.1
 

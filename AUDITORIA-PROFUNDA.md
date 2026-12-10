@@ -1,17 +1,18 @@
 # Auditoria profunda — prospeccao-sites v2.1.1
 
-Data: 10/12/2026  
-Commit auditado: `98d5f8f`  
-Tag: `v2.1.1`  
-Nota externa anterior (v2.1.0): **6,5/10**  
-Nota provisória desta auditoria: **7,5/10**  
+Data: 10/12/2026
+Commit auditado: `98d5f8f`
+Tag auditada: `v2.1.1`
+Correções F1/F4: `v2.1.2`
+Nota externa anterior (v2.1.0): **6,5/10**
+Nota provisória desta auditoria: **7,5/10** (8,0 estimado após F1/F4)
 Adoção: **2/10**
 
 ## Método
 
 - Leitura de `SKILL.md`, README, AUDITORIA, BENCHMARK, SECURITY, CHANGELOG,
   scripts, testes, CI e evals.
-- Execução dos 16 testes.
+- Execução dos 16 testes no commit auditado; 25 após F1/F4.
 - Reprodução de cenários com CSV/JSON/XLSX e `unittest.mock`.
 - Inspeção de código linha a linha; sem teste de rede real além de
   `example.com`.
@@ -24,9 +25,10 @@ Os P0 da auditoria externa da v2.1.0 foram corrigidos na v2.1.1:
 - Resumo contando WhatsApp sem telefone;
 - conexão/timeout marcado como fora do ar.
 
-A v2.1.1 ainda tem **1 inconsistência de dados importante** (CSV vs XLSX para
+A v2.1.1 tinha **1 inconsistência de dados importante** (CSV vs XLSX para
 site social), **1 dedupe ausente no comando `csv`** e **5 lacunas P1** de
-segurança/testes/evals. O CI está verde em Python 3.9, 3.12 e 3.13.
+segurança/testes/evals. F1 e F4 foram corrigidos na v2.1.2; restam F2, F3,
+F5, F6 e F7. O CI está verde em Python 3.9, 3.12 e 3.13.
 
 ## Achados
 
@@ -103,10 +105,11 @@ instalar um `HTTPRedirectHandler` que valide cada salto. Teste sem rede para
 
 **Status: corrigido na v2.1.2.** `motivo_bloqueio()` valida o host antes da
 conexão (IP literal, `localhost`, nome sem ponto e resultado do DNS, incluindo
-IPv4-mapeado em IPv6). `_RedirectSeguro` valida cada redirect. Bloqueado
-retorna `bloqueado: true` e `verificado: false`, nunca `fora_do_ar`. Limite
-conhecido: não há pinning de IP, então um DNS que muda entre a validação e a
-conexão (DNS rebinding) ainda não é coberto. Testes: `TestSSRFCheckSite`.
+IPv4-mapeado em IPv6 e faixas não globais como CGNAT). `_RedirectSeguro` valida
+cada redirect. Bloqueado retorna `bloqueado: true` e `verificado: false`, nunca
+`fora_do_ar`. Limite conhecido: não há pinning de IP, então um DNS que muda
+entre a validação e a conexão (DNS rebinding) ainda não é coberto. Testes:
+`TestSSRFCheckSite`.
 
 ### F5 — Apóstrofo visível (P1)
 
@@ -199,7 +202,7 @@ atual, mas não normaliza E.164. Se for usar em CRM, criar campo normalizado.
 - Incremento grava em cópia e impede sobrescrever a entrada.
 - Leitura tolerante de CSV (título, delimitador, aliases).
 - `check_site` distingue 5xx, 403/429, SSL e timeout.
-- 16 testes; CI 3.9/3.12/3.13 verde.
+- 25 testes após F1/F4; CI 3.9/3.12/3.13 verde.
 - SECURITY/LGPD, CHANGELOG, evals manuais e benchmark com fonte.
 - Auditoria externa e limites documentados com honestidade.
 

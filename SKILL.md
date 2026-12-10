@@ -250,7 +250,7 @@ escopo.
 - `SECURITY.md`: como reportar falhas e LGPD.
 - `CHANGELOG.md`: histórico de versões.
 - `evals/casos.md`: 8 casos de comportamento.
-- `tests/`: 16 testes de fumaça.
+- `tests/`: 25 testes de fumaça.
 - CI: `python -m unittest discover -s tests -v`.
 
 ## Personalizar
