@@ -1,25 +1,28 @@
 ---
 name: prospeccao-sites
-description: Prospecta empresas de qualquer segmento (clínica, padaria, academia, restaurante, salão etc.) em uma cidade, estado, vários estados ou no Brasil inteiro e gera/atualiza uma planilha XLSX com Empresa, WhatsApp validado por evidência pública, domínio do site clicável e diagnóstico. Use quando o usuário pedir para "prospectar empresas", "encontrar padarias/acadêmicas/clínicas em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha" ou "leads sem site".
+description: Prospecta empresas de qualquer segmento (clínica, padaria, academia, restaurante, salão etc.) em uma cidade, estado, vários estados ou no Brasil inteiro e gera CSV + XLSX compacto e colorido, com WhatsApp validado por evidência pública, site e diagnóstico. Use quando o usuário pedir para "prospectar empresas", "encontrar padarias/academias/clínicas em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha" ou "leads sem site".
 license: MIT
-compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch ou navegador).
+compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch ou Playwright MCP).
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   author: evfernandes-dev
 ---
 
 # Prospecção de Sites
 
-Prospecta empresas de qualquer segmento e entrega uma planilha pronta para
-vender sites: nome, WhatsApp, site e diagnóstico. Responda no idioma do usuário.
+Prospecta empresas de qualquer segmento e entrega um CSV simples + um XLSX
+compacto e colorido, pronto para vender sites: empresa, WhatsApp, localização,
+evidência, site e diagnóstico. Responda no idioma do usuário.
 
 ## Regras
 
 - Só dados públicos de empresas. Nunca invente nome, telefone, site ou evidência.
 - Nunca envie mensagem, ligue, faça login nem burle CAPTCHA ou bloqueio.
-- WhatsApp só fica verde com evidência pública (ver abaixo). Sem evidência, fica sem cor.
-- Nunca altere a planilha do usuário: o modo incremento grava em uma cópia.
+- WhatsApp só fica verde com evidência pública. Sem evidência, fica sem cor.
+- Nunca altere o arquivo do usuário: incremento grava sempre em uma cópia.
 - Sem pesquisa disponível, pare e diga o que habilitar.
+- Sempre entregue o CSV e o XLSX formatado. O CSV é texto puro e não tem cor;
+  o XLSX é a versão visual.
 
 ## Fluxo
 
@@ -49,6 +52,7 @@ Campos por empresa:
 - **whatsapp**: telefone/WhatsApp publicado (com DDD).
 - **whatsapp_evidencia**: link `wa.me` / `api.whatsapp.com` ou trecho da fonte
   dizendo que o número é WhatsApp (ex.: botão de WhatsApp no perfil).
+- **localizacao**: endereço curto ou praça (ex.: `RioMar · Piso Térreo`).
 - **site**: site próprio (URL completa ou domínio). Sem site, deixe vazio.
 - **diagnostico**: motivo curto (regra abaixo).
 
@@ -72,6 +76,7 @@ Crie `prospeccao-tmp/dados.json`:
     "empresa": "Padaria Exemplo",
     "whatsapp": "+55 81 91234-5678",
     "whatsapp_evidencia": "https://wa.me/5581912345678 no site oficial",
+    "localizacao": "Boa Viagem · Recife",
     "site": "https://www.padariaexemplo.com.br/menu",
     "diagnostico": "Site sem HTTPS; não responsivo"
   },
@@ -79,65 +84,121 @@ Crie `prospeccao-tmp/dados.json`:
     "empresa": "Mercado Sem Site",
     "whatsapp": "+55 81 3232-1010",
     "whatsapp_evidencia": "",
+    "localizacao": "Pina · Recife",
     "site": "",
     "diagnostico": ""
   }
 ]
 ```
 
-O script mostra só o domínio (`padariaexemplo.com.br`) na planilha. Campos
+O script mostra só o domínio (`padariaexemplo.com.br`) nos arquivos. Campos
 aceitos: `empresa` (ou `nome`), `whatsapp` (ou `telefone`), `site`,
-`whatsapp_evidencia` (ou `evidencia`), `diagnostico` (ou `motivo`).
+`whatsapp_evidencia` (ou `evidencia`), `localizacao` e `diagnostico` (ou
+`motivo`).
 
-### 5. Gerar a planilha
+### 5. Gerar CSV + XLSX formatado
 
-Planilha nova:
-
-```bash
-python "<skill_dir>/scripts/planilha.py" criar "prospeccao_padarias_pe.xlsx" prospeccao-tmp/dados.json
-```
-
-Incremento em planilha existente (grava sempre em cópia):
+CSV novo (cria o CSV e o XLSX colorido automaticamente):
 
 ```bash
-python "<skill_dir>/scripts/planilha.py" adicionar "planilha.xlsx" prospeccao-tmp/dados.json
+python "<skill_dir>/scripts/planilha.py" csv "prospeccao_padarias_pe.csv" prospeccao-tmp/dados.json
 ```
 
-O padrão é `planilha - atualizada.xlsx`; use `--saida nome.xlsx` para escolher.
-Duplicadas (mesma empresa + telefone ou site) são ignoradas automaticamente.
+Saída: `prospeccao_padarias_pe.csv` + `prospeccao_padarias_pe.xlsx`.
+Use `--xlsx outro.xlsx` para escolher o nome do XLSX.
+
+CSV que já existe (só formata, sem alterar o CSV):
+
+```bash
+python "<skill_dir>/scripts/planilha.py" formatar "planilha.csv"
+```
+
+Saída: `planilha - formatado.xlsx`. Use `--saida outro.xlsx` para escolher.
+
+Adicionar empresas a um CSV existente (grava em cópia):
+
+```bash
+python "<skill_dir>/scripts/planilha.py" csv-adicionar "planilha.csv" prospeccao-tmp/dados.json
+```
+
+Saída: `planilha - atualizada.csv` + `planilha - atualizada.xlsx`.
+Use `--saida` e `--xlsx` para escolher os nomes.
+
+Os comandos antigos `criar` e `adicionar` continuam disponíveis para gerar o
+XLSX de 4 colunas no formato legado.
 
 ### 6. Conferir e responder
 
-- Abra a saída com openpyxl e confirme: cabeçalho, links azuis, verde só nas
-  linhas com evidência e fórmulas na aba Resumo.
-- Responda com: caminho do arquivo, total de leads, quantos sem site, quantos
-  com WhatsApp validado e fontes bloqueadas.
-- Lembre que a planilha é um retrato da data e que a evidência de WhatsApp é
+- Abra o XLSX com openpyxl e confirme: cabeçalho preto, WhatsApp verde só com
+  evidência, site/diagnóstico vermelho quando não há site funcional, colunas
+  compactas e fórmulas na aba Resumo.
+- Responda com: caminho do CSV, caminho do XLSX, total de leads, quantos sem
+  site, quantos com WhatsApp validado e fontes bloqueadas.
+- Lembre que os arquivos são um retrato da data e que a evidência de WhatsApp é
   pública, não confirmação oficial.
 
-## A planilha
+## Os arquivos
 
-Aba `Leads`, quatro colunas:
+### CSV
+
+Texto puro, separado por `;`, UTF-8, com 6 colunas. Não tem cor nem largura de
+coluna — isso é normal em CSV.
 
 | Coluna | Conteúdo |
 | --- | --- |
 | Empresa | Nome do negócio |
-| WhatsApp | Número; fundo verde só com evidência pública |
-| Site | Só o domínio, azul e clicável; `Sem site` quando não tem |
-| Diagnóstico | Motivo curto, ex.: `Site sem HTTPS; não responsivo` |
+| WhatsApp | Número com DDD |
+| Localização | Praça ou endereço curto |
+| Evidência | Link ou trecho público que comprova o WhatsApp |
+| Site | Domínio ou `Sem site` |
+| Diagnóstico | Motivo curto |
 
-Aba `Resumo` com fórmulas: total de leads, leads sem site, leads com site e %
-sem site.
+### XLSX
+
+Versão visual e compacta do mesmo CSV:
+
+- Cabeçalho preto com letra branca.
+- WhatsApp com evidência pública: verde forte.
+- WhatsApp sem evidência: normal.
+- Site e Diagnóstico: vermelho forte quando não há site funcional.
+- Colunas reduzidas, texto quebrado, cabeçalho congelado e filtro.
+- Aba `Resumo` com total, sem site, sites fora do ar, WhatsApp validado e
+  % sem site funcional.
+
+O XLSX é gerado automaticamente pelo comando `csv`, `formatar` ou
+`csv-adicionar`.
+
+## Compatibilidade
+
+Funciona como Agent Skill no **Claude Code**, **OpenCode** e clientes
+compatíveis:
+
+- Claude Code: `~/.claude/skills/prospeccao-sites`
+- OpenCode: `~/.config/opencode/skills/prospeccao-sites`
+- Projeto: `.claude/skills/prospeccao-sites` ou
+  `.opencode/skills/prospeccao-sites`
+
+A pesquisa pode usar busca nativa, web fetch ou **Playwright MCP**. Os scripts
+de CSV/XLSX são Python puro e não dependem de MCP.
+
+Se estiver com Playwright MCP, use as ferramentas de navegador para abrir a
+página e conferir:
+
+- `browser_navigate` para acessar a URL.
+- `browser_snapshot` para ler o conteúdo e achar o contato.
+- `browser_evaluate` para verificar `location.protocol` e a meta viewport.
 
 ## Limite do WhatsApp
 
 Não é possível confirmar de forma definitiva se um número é WhatsApp. A skill
-marca como validado apenas com evidência pública (`wa.me`, `api.whatsapp.com`,
-botão de WhatsApp no perfil ou texto explícito da fonte). Confirmação total
-exigiria acesso oficial à API do WhatsApp, o que está fora do escopo.
+marca como validado apenas com evidência pública (`wa.me`,
+`api.whatsapp.com`, botão de WhatsApp no perfil ou texto explícito da fonte).
+Confirmação total exigiria acesso oficial à API do WhatsApp, o que está fora do
+escopo.
 
 ## Personalizar
 
 Para exibir o segmento no lugar de "Empresa" (ex.: "Padaria"), troque
-`HEADERS[0]` e os rótulos em `scripts/planilha.py` (`Empresa` → segmento).
+`HEADERS` em `scripts/planilha.py` e `HEADERS` em `scripts/csv_formatado.py`.
+Para mudar o cabeçalho do CSV, ajuste `CSV_HEADERS` em `scripts/planilha.py`.
 Nada mais muda.

@@ -12,6 +12,7 @@ Regras:
 """
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -26,6 +27,7 @@ SHEET_LEADS = "Leads"
 SHEET_RESUMO = "Resumo"
 HEADERS = ["Empresa", "WhatsApp", "Site", "Diagnóstico"]
 WIDTHS = [40, 22, 32, 52]
+CSV_HEADERS = ["Empresa", "WhatsApp", "Localização", "Evidência", "Site", "Diagnóstico"]
 
 HEADER_FILL = PatternFill("solid", fgColor="1F2937")
 HEADER_FONT = Font(bold=True, color="FFFFFF")
@@ -79,7 +81,7 @@ def carregar_registros(caminho):
         dados = json.load(arquivo)
     if not isinstance(dados, list) or not dados:
         raise SystemExit("O JSON deve ser uma lista com pelo menos uma empresa.")
-    campos = {"empresa", "whatsapp", "whatsapp_evidencia", "site", "diagnostico"}
+    campos = {"empresa", "whatsapp", "whatsapp_evidencia", "site", "diagnostico", "localizacao"}
     registros = []
     for item in dados:
         if not isinstance(item, dict):
@@ -97,6 +99,8 @@ def carregar_registros(caminho):
                 chave = "whatsapp_evidencia"
             elif chave in {"whatsapp", "telefone", "celular"}:
                 chave = "whatsapp"
+            elif chave in {"localizacao", "local", "endereco"}:
+                chave = "localizacao"
             if chave in campos:
                 normalizado[chave] = limpar(valor)
         empresa = texto_seguro(normalizado.get("empresa"))
@@ -109,6 +113,7 @@ def carregar_registros(caminho):
                 "whatsapp_evidencia": limpar(normalizado.get("whatsapp_evidencia")),
                 "site": extrair_dominio(normalizado.get("site")),
                 "diagnostico": texto_seguro(normalizado.get("diagnostico")),
+                "localizacao": texto_seguro(normalizado.get("localizacao")),
             }
         )
     if not registros:
@@ -274,6 +279,139 @@ def comando_adicionar(args):
     resumo(saida, adicionadas, ignoradas, ws.max_row - 1)
 
 
+def _formatador():
+    try:
+        from csv_formatado import formatar_csv, gerar_xlsx, ler_csv
+    except ImportError:
+        raise SystemExit("Instale a dependencia: pip install openpyxl")
+    return formatar_csv, gerar_xlsx, ler_csv
+
+
+def escrever_csv(registros, caminho):
+    caminho = Path(caminho)
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with caminho.open("w", encoding="utf-8-sig", newline="") as arquivo:
+        escritor = csv.writer(arquivo, delimiter=";")
+        escritor.writerow(CSV_HEADERS)
+        for registro in registros:
+            site = registro["site"] or "Sem site"
+            diagnostico = registro["diagnostico"] or ("Sem site" if not registro["site"] else "")
+            escritor.writerow(
+                [
+                    registro["empresa"],
+                    registro["whatsapp"],
+                    registro["localizacao"],
+                    registro["whatsapp_evidencia"],
+                    site,
+                    diagnostico,
+                ]
+            )
+
+
+def comando_csv(args):
+    _, gerar_xlsx, _ = _formatador()
+    saida = Path(args.saida)
+    if saida.suffix.lower() != ".csv":
+        raise SystemExit("A saida do CSV precisa ter extensao .csv")
+    if saida.exists():
+        raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % saida)
+
+    xlsx = Path(args.xlsx) if args.xlsx else saida.with_suffix(".xlsx")
+    if xlsx.suffix.lower() != ".xlsx":
+        raise SystemExit("O XLSX de saida precisa ter extensao .xlsx")
+    if xlsx.exists():
+        raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
+
+    registros = carregar_registros(args.dados)
+    escrever_csv(registros, saida)
+    gerar_xlsx(registros, xlsx)
+    print(
+        json.dumps(
+            {
+                "csv": str(saida),
+                "xlsx": str(xlsx),
+                "leads": len(registros),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
+def comando_formatar(args):
+    formatar_csv, _, _ = _formatador()
+    entrada = Path(args.entrada)
+    if not entrada.is_file():
+        raise SystemExit("Arquivo nao encontrado: %s" % entrada)
+    if entrada.suffix.lower() != ".csv":
+        raise SystemExit("A entrada precisa ser um arquivo .csv")
+    formatar_csv(entrada, args.saida or None)
+
+
+def comando_csv_adicionar(args):
+    _, gerar_xlsx, ler_csv = _formatador()
+    entrada = Path(args.entrada)
+    if not entrada.is_file():
+        raise SystemExit("Arquivo nao encontrado: %s" % entrada)
+    if entrada.suffix.lower() != ".csv":
+        raise SystemExit("A entrada precisa ser um arquivo .csv")
+
+    if args.saida:
+        saida = Path(args.saida)
+        if saida.suffix.lower() != ".csv":
+            raise SystemExit("A saida do CSV precisa ter extensao .csv")
+        if saida.resolve() == entrada.resolve():
+            raise SystemExit("A saida nao pode ser o proprio arquivo de entrada.")
+        if saida.exists():
+            raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % saida)
+    else:
+        saida = copia_disponivel(entrada.with_name("%s - atualizada%s" % (entrada.stem, entrada.suffix)))
+
+    xlsx = Path(args.xlsx) if args.xlsx else saida.with_suffix(".xlsx")
+    if xlsx.suffix.lower() != ".xlsx":
+        raise SystemExit("O XLSX de saida precisa ter extensao .xlsx")
+    if xlsx.exists():
+        raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
+
+    existentes = ler_csv(entrada)
+    novos = carregar_registros(args.dados)
+    chaves_telefone = {
+        (normalizar_chave(registro["empresa"]), apenas_digitos(registro["whatsapp"]))
+        for registro in existentes
+    }
+    chaves_site = {
+        (normalizar_chave(registro["empresa"]), registro["site"]) for registro in existentes
+    }
+    adicionadas = 0
+    ignoradas = 0
+    for registro in novos:
+        nome = normalizar_chave(registro["empresa"])
+        telefone = apenas_digitos(registro["whatsapp"])
+        if (nome, telefone) in chaves_telefone or (nome, registro["site"]) in chaves_site:
+            ignoradas += 1
+            continue
+        existentes.append(registro)
+        chaves_telefone.add((nome, telefone))
+        chaves_site.add((nome, registro["site"]))
+        adicionadas += 1
+
+    escrever_csv(existentes, saida)
+    gerar_xlsx(existentes, xlsx)
+    print(
+        json.dumps(
+            {
+                "csv": str(saida),
+                "xlsx": str(xlsx),
+                "adicionadas": adicionadas,
+                "ignoradas_duplicadas": ignoradas,
+                "total_no_csv": len(existentes),
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
 def resumo(caminho, adicionadas, ignoradas, total):
     dados = {
         "arquivo": str(caminho),
@@ -300,6 +438,24 @@ def principal():
     adicionar.add_argument("dados")
     adicionar.add_argument("--saida", default="")
     adicionar.set_defaults(funcao=comando_adicionar)
+
+    csv_novo = sub.add_parser("csv", help="Cria CSV e XLSX formatado a partir do JSON")
+    csv_novo.add_argument("saida")
+    csv_novo.add_argument("dados")
+    csv_novo.add_argument("--xlsx", default="")
+    csv_novo.set_defaults(funcao=comando_csv)
+
+    formatar = sub.add_parser("formatar", help="Formata um CSV existente em XLSX colorido")
+    formatar.add_argument("entrada")
+    formatar.add_argument("--saida", default="")
+    formatar.set_defaults(funcao=comando_formatar)
+
+    csv_adicionar = sub.add_parser("csv-adicionar", help="Acrescenta leads a uma copia do CSV existente")
+    csv_adicionar.add_argument("entrada")
+    csv_adicionar.add_argument("dados")
+    csv_adicionar.add_argument("--saida", default="")
+    csv_adicionar.add_argument("--xlsx", default="")
+    csv_adicionar.set_defaults(funcao=comando_csv_adicionar)
 
     args = parser.parse_args()
     try:

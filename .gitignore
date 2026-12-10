@@ -3,4 +3,7 @@ __pycache__/
 .venv/
 .DS_Store
 prospeccao-tmp/
+*.csv
+*.xlsx
+*.xls
 *.bak

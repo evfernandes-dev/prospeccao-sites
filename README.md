@@ -1,21 +1,28 @@
 # prospeccao-sites
 
-Skill de prospecção para qualquer segmento. Escolha o segmento (padaria,
-clínica, academia...) e o escopo (cidade, estado, vários estados ou Brasil
-inteiro) e receba uma planilha XLSX com **Empresa**, **WhatsApp**, **Site** e
-**Diagnóstico** — pronta para vender sites.
+Skill para prospectar empresas de qualquer segmento e gerar uma lista pronta
+para vender sites. Você pede em linguagem normal; a skill pesquisa, monta o
+CSV e gera um XLSX compacto e colorido.
 
-Versão genérica da [clinic-finder](https://github.com/evfernandes-dev/clinic-finder).
-Funciona como Agent Skill no **Claude Code**, **OpenCode** e clientes compatíveis.
+Funciona no **Claude Code**, no **OpenCode** e em outros clientes de Agent
+Skills. A pesquisa pode usar busca nativa, web fetch ou **Playwright MCP**.
 
-## O que faz
+## O que você recebe
 
-- Pesquisa empresas por segmento e local, estado a estado quando o escopo é o Brasil.
-- Marca WhatsApp com fundo verde **só quando há evidência pública** (`wa.me`, botão de WhatsApp no perfil ou texto da fonte).
-- Mostra apenas o domínio do site, em azul e clicável. Sem site vira `Sem site`.
-- Escreve um diagnóstico curto por linha: `Site sem HTTPS; não responsivo`, `Site fora do ar`, `Sem site`.
-- Cria a aba **Resumo** com fórmulas: total de leads, sem site, com site e % sem site.
-- No modo incremento, copia a planilha do usuário e grava as novas linhas na cópia. **O arquivo original nunca é alterado.**
+- **CSV** simples, separado por `;`, com 6 colunas:
+  `Empresa`, `WhatsApp`, `Localização`, `Evidência`, `Site`, `Diagnóstico`.
+- **XLSX** com o mesmo conteúdo, mas formatado:
+  - cabeçalho preto com letra branca;
+  - WhatsApp com evidência pública em verde forte;
+  - WhatsApp sem evidência normal;
+  - site e diagnóstico em vermelho quando não há site funcional;
+  - colunas compactas, filtro e cabeçalho congelado;
+  - aba **Resumo** com os totais.
+- No modo incremento, o arquivo original nunca é alterado. A skill grava em
+  uma cópia.
+
+> O CSV é texto puro: ele não guarda cor, fonte ou largura de coluna. Quem
+> recebe as cores é o XLSX, gerado automaticamente junto com o CSV.
 
 ## Instalação
 
@@ -25,18 +32,39 @@ Funciona como Agent Skill no **Claude Code**, **OpenCode** e clientes compatíve
 git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.config/opencode/skills/prospeccao-sites
 ```
 
+No Windows (PowerShell):
+
+```powershell
+git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.config\opencode\skills\prospeccao-sites"
+```
+
 ### Claude Code
 
 ```bash
 git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.claude/skills/prospeccao-sites
 ```
 
+No Windows (PowerShell):
+
+```powershell
+git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.claude\skills\prospeccao-sites"
+```
+
 Também funciona por projeto: clone em `.opencode/skills/prospeccao-sites` ou
 `.claude/skills/prospeccao-sites` na raiz do projeto.
 
-Requisitos: Python 3.9+ e `pip install openpyxl`. Reinicie o agente depois.
+### Requisitos
 
-## Como usar
+- Python 3.9 ou mais novo.
+- `openpyxl`.
+
+```bash
+pip install -r requirements.txt
+```
+
+Reinicie o agente depois de instalar.
+
+## Uso rápido
 
 Peça em linguagem normal:
 
@@ -44,41 +72,47 @@ Peça em linguagem normal:
 - "20 academias em Recife"
 - "Clínicas em Salvador e Feira de Santana"
 - "Brasil inteiro, 20 por estado"
-- "Adicione essas empresas na planilha leads.xlsx"
+- "Adicione essas empresas na planilha leads.csv"
 
-**Brasil inteiro:** a skill pesquisa estado a estado e sugere um limite de
-20 empresas por estado. Vários estados seguem a mesma lógica, um por vez.
+A skill pesquisa, confirma os dados públicos, monta o `dados.json` e roda os
+comandos abaixo por você. Se quiser rodar na mão, é só usar a tabela.
 
-## A planilha
+## Comandos principais
 
-| Coluna | Conteúdo |
+| Objetivo | Comando |
 | --- | --- |
-| Empresa | Nome do negócio |
-| WhatsApp | Número com fundo verde só quando validado por evidência pública |
-| Site | Só o domínio, azul e clicável; `Sem site` quando não tem |
-| Diagnóstico | Motivo curto por linha |
+| Criar CSV + XLSX formatado | `python scripts/planilha.py csv leads.csv dados.json` |
+| Formatar um CSV que já existe | `python scripts/planilha.py formatar leads.csv` |
+| Adicionar empresas a um CSV existente | `python scripts/planilha.py csv-adicionar leads.csv dados.json` |
+| Criar XLSX antigo de 4 colunas | `python scripts/planilha.py criar leads.xlsx dados.json` |
+| Adicionar a um XLSX antigo | `python scripts/planilha.py adicionar leads.xlsx dados.json` |
 
-A aba **Resumo** calcula por fórmula: total de leads, leads sem site, leads com
-site e % sem site.
+### O que cada comando gera
 
-## Incremento
+```text
+csv leads.csv dados.json
+  -> leads.csv   (dados simples)
+  -> leads.xlsx  (colorido e compacto)
 
-Anexe a planilha existente e peça novas empresas. A skill gera um arquivo novo
-(`planilha - atualizada.xlsx`) com as linhas adicionadas; duplicadas (mesma
-empresa + telefone ou site) são ignoradas. O original fica intacto.
+formatar leads.csv
+  -> leads - formatado.xlsx
 
-## Comandos manuais
-
-```bash
-# planilha nova a partir de um JSON
-python scripts/planilha.py criar saida.xlsx dados.json
-
-# adicionar a uma existente (grava em cópia)
-python scripts/planilha.py adicionar existente.xlsx dados.json
-python scripts/planilha.py adicionar existente.xlsx dados.json --saida outra.xlsx
+csv-adicionar leads.csv dados.json
+  -> leads - atualizada.csv
+  -> leads - atualizada.xlsx
 ```
 
-Formato do JSON (campos extras aceitos: `nome`, `telefone`, `evidencia`, `motivo`):
+Para escolher os nomes:
+
+```bash
+python scripts/planilha.py csv leads.csv dados.json --xlsx outro.xlsx
+python scripts/planilha.py formatar leads.csv --saida outro.xlsx
+python scripts/planilha.py csv-adicionar leads.csv dados.json --saida copia.csv --xlsx copia.xlsx
+```
+
+Duplicadas (mesma empresa + telefone ou site) são ignoradas no incremento.
+
+## Formato do JSON
 
 ```json
 [
@@ -86,22 +120,71 @@ Formato do JSON (campos extras aceitos: `nome`, `telefone`, `evidencia`, `motivo
     "empresa": "Padaria Exemplo",
     "whatsapp": "+55 81 91234-5678",
     "whatsapp_evidencia": "https://wa.me/5581912345678 no site oficial",
-    "site": "padariaexemplo.com.br",
+    "localizacao": "Boa Viagem · Recife",
+    "site": "https://www.padariaexemplo.com.br/menu",
     "diagnostico": "Site sem HTTPS; não responsivo"
+  },
+  {
+    "empresa": "Mercado Sem Site",
+    "whatsapp": "+55 81 3232-1010",
+    "whatsapp_evidencia": "",
+    "localizacao": "Pina · Recife",
+    "site": "",
+    "diagnostico": ""
   }
 ]
 ```
+
+Campos aceitos: `empresa` (ou `nome`), `whatsapp` (ou `telefone`), `site`,
+`whatsapp_evidencia` (ou `evidencia`), `localizacao` e `diagnostico` (ou
+`motivo`).
+
+## Compatibilidade com Claude Code, OpenCode e MCP
+
+- O mesmo `SKILL.md` serve para Claude Code e OpenCode.
+- A skill não exige um MCP específico. Ela usa a ferramenta de pesquisa que o
+  agente tiver: busca nativa, web fetch ou navegador.
+- Com **Playwright MCP**, o agente pode abrir as páginas e conferir
+  HTTPS/viewport antes de preencher o diagnóstico:
+  - `browser_navigate` para abrir a URL;
+  - `browser_snapshot` para ler o conteúdo;
+  - `browser_evaluate` para checar `location.protocol` e a meta viewport.
+- A formatação do CSV/XLSX é feita por Python e `openpyxl`, sem depender de
+  MCP, navegador ou serviço externo.
+
+## Como o diagnóstico é escrito
+
+Abra o site quando existir e use no máximo dois problemas por linha:
+
+- `Site fora do ar`
+- `Site sem HTTPS`
+- `não responsivo` (sem meta viewport)
+- combinação: `Site sem HTTPS; não responsivo`
+- sem site: `Sem site`
+
+## Dúvidas comuns
+
+**O CSV abriu tudo em uma coluna no Excel?**
+Ele usa `;` como separador, que é o padrão do Excel em português. Se o seu
+Excel estiver configurado com vírgula, use `Dados > Texto para Colunas` e
+escolha `;`.
+
+**O verde e o vermelho não aparecem no CSV.**
+Isso é normal: CSV não guarda formatação. Abra o XLSX gerado junto.
+
+**O arquivo está bloqueado para gravação.**
+Feche o arquivo no Excel e rode o comando de novo. A skill nunca altera o
+arquivo de entrada; ela cria uma cópia.
+
+**O WhatsApp está verde, mas não tenho certeza se o número tem WhatsApp.**
+O verde significa que existe evidência pública (link `wa.me`, botão de
+WhatsApp ou texto da fonte). Não é confirmação oficial da API do WhatsApp.
 
 ## Limite do WhatsApp
 
 Não dá para confirmar de forma definitiva se um número é WhatsApp. A skill só
 marca como validado quando encontra evidência pública. Confirmação total
 exigiria acesso oficial à API do WhatsApp — fora do escopo.
-
-## Personalização
-
-Para a coluna se chamar `Padaria`, `Clínica` etc., troque `"Empresa"` em
-`HEADERS` e nos rótulos de `scripts/planilha.py`.
 
 ## Licença
 
