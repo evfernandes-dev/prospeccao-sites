@@ -363,7 +363,16 @@ class TestAbertura(unittest.TestCase):
 
 
 class TestSitesNaoProprios(unittest.TestCase):
-    DOMINIOS = ["instagram.com", "linktr.ee", "wa.me", "ifood.com.br", "doctoralia.com.br"]
+    DOMINIOS = [
+        "instagram.com",
+        "linktr.ee",
+        "wa.me",
+        "ifood.com.br",
+        "doctoralia.com.br",
+        "fb.me",
+        "t.me",
+        "x.com",
+    ]
 
     def test_redes_e_links_nao_sao_site_proprio(self):
         for dominio in self.DOMINIOS:
@@ -447,6 +456,8 @@ class TestSSRFCheckSite(unittest.TestCase):
             "http://127.0.0.1/",
             "http://localhost/",
             "http://10.0.0.1/",
+            "http://100.64.0.1/",
+            "http://198.18.0.1/",
             "http://169.254.169.254/latest/meta-data/",
             "http://192.168.0.10/",
             "http://[::1]/",

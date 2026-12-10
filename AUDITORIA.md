@@ -1,7 +1,7 @@
 ﻿# Auditoria da skill prospeccao-sites
 
 Data: 10/12/2026
-Versão: 2.1.1
+Versão: 2.1.2
 Auditoria externa (Claude, v2.1.0): **6,5/10**
 Autoavaliação anterior: 8,4/10 — a externa é a referência; após os P0, precisa
 de nova auditoria.
@@ -58,9 +58,21 @@ de nova auditoria.
   “não verificado” não é “fora do ar”.
 - `evals/casos.md` traz 8 casos de comportamento para reauditoria.
 
+## P0/P1 corrigidos na 2.1.2
+
+- **F1:** CSV e XLSX agora usam a mesma regra de domínio em
+  `scripts/site_utils.py`. Instagram, Facebook, Linktree, WhatsApp, iFood,
+  Doctoralia e similares viram `Sem site` nos dois formatos, inclusive
+  subdomínios.
+- **F4:** `check_site.py` bloqueia loopback, IP privado, link-local, reservado,
+  CGNAT, multicast e localhost, inclusive em redirects. Retorna
+  `bloqueado: true`/`não verificado`, nunca `Site fora do ar`.
+- Limite conhecido: DNS rebinding não está coberto; a auditoria profunda
+  registra isso.
+
 ## Testes atuais
 
-- 16 testes de fumaça; todos passam.
+- 25 testes de fumaça; todos passam.
 - CI no GitHub Actions: Python 3.9, 3.12 e 3.13.
 - `python -m unittest discover -s tests -v`.
 
@@ -78,7 +90,7 @@ de nova auditoria.
 
 ## Conclusão
 
-Os dois bugs de dados que mais pesavam na nota externa foram corrigidos e
-cobertos por testes. A nota de 6,5 era da v2.1.0; a v2.1.1 precisa de nova
+Os P0 da v2.1.0 e os P0/P1 F1/F4 da auditoria profunda foram corrigidos e
+cobertos por testes. A nota de 6,5 era da v2.1.0; a v2.1.2 precisa de nova
 auditoria. Para chegar perto de 9, faltam evals automáticos, plugin/demo e
 política de retenção operacional.
