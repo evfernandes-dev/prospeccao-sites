@@ -1,28 +1,32 @@
 # prospeccao-sites
 
 Skill para prospectar empresas de qualquer segmento e gerar uma lista pronta
-para vender sites. Você pede em linguagem normal; a skill pesquisa, monta o
-CSV e gera um XLSX compacto e colorido.
+para vender sites. Ela cria o **CSV** e um **XLSX colorido**, e abre o XLSX no
+Excel automaticamente.
 
-Funciona no **Claude Code**, no **OpenCode** e em outros clientes de Agent
-Skills. A pesquisa pode usar busca nativa, web fetch ou **Playwright MCP**.
+Funciona no **Claude Code**, **OpenCode** e clientes compatíveis. A pesquisa
+pode usar busca nativa, web fetch ou **Playwright MCP**.
 
-## O que você recebe
+## O que faz
 
-- **CSV** simples, separado por `;`, com 6 colunas:
-  `Empresa`, `WhatsApp`, `Localização`, `Evidência`, `Site`, `Diagnóstico`.
-- **XLSX** com o mesmo conteúdo, mas formatado:
-  - cabeçalho preto com letra branca;
-  - WhatsApp com evidência pública em verde forte;
-  - WhatsApp sem evidência normal;
-  - site e diagnóstico em vermelho quando não há site funcional;
-  - colunas compactas, filtro e cabeçalho congelado;
-  - aba **Resumo** com os totais.
-- No modo incremento, o arquivo original nunca é alterado. A skill grava em
-  uma cópia.
+- Pesquisa empresas por segmento e local, estado a estado quando for o Brasil.
+- Gera **CSV** com: Empresa, WhatsApp, Localização, Evidência, Site, Diagnóstico.
+- Gera **XLSX** compacto com as cores de confirmação e abre no Excel.
+- Funciona com **CSV novo** e com **CSV que já existe**.
+- No incremento, grava em uma cópia; o arquivo original nunca é alterado.
+- Valida WhatsApp apenas com evidência pública (`wa.me`, botão ou texto da fonte).
+- Pode usar o **Google Maps** como descoberta quando houver Playwright MCP.
 
-> O CSV é texto puro: ele não guarda cor, fonte ou largura de coluna. Quem
-> recebe as cores é o XLSX, gerado automaticamente junto com o CSV.
+## Cores do XLSX
+
+- Cabeçalho **preto** com letra **branca**.
+- WhatsApp com evidência pública: **verde forte**.
+- WhatsApp sem evidência: normal.
+- Site e Diagnóstico: **vermelho forte** quando não há site funcional.
+- Colunas compactas, filtro, cabeçalho congelado e aba **Resumo**.
+
+> O CSV é texto puro e não guarda cor. As cores ficam no XLSX, que é aberto
+> automaticamente. Use `--nao-abrir` para desativar a abertura.
 
 ## Instalação
 
@@ -32,31 +36,22 @@ Skills. A pesquisa pode usar busca nativa, web fetch ou **Playwright MCP**.
 git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.config/opencode/skills/prospeccao-sites
 ```
 
-No Windows (PowerShell):
-
-```powershell
-git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.config\opencode\skills\prospeccao-sites"
-```
-
 ### Claude Code
 
 ```bash
 git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.claude/skills/prospeccao-sites
 ```
 
-No Windows (PowerShell):
+Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.claude\skills\prospeccao-sites"
+git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.config\opencode\skills\prospeccao-sites"
 ```
 
 Também funciona por projeto: clone em `.opencode/skills/prospeccao-sites` ou
-`.claude/skills/prospeccao-sites` na raiz do projeto.
+`.claude/skills/prospeccao-sites`.
 
-### Requisitos
-
-- Python 3.9 ou mais novo.
-- `openpyxl`.
+Requisitos: Python 3.9+ e `openpyxl`.
 
 ```bash
 pip install -r requirements.txt
@@ -64,148 +59,82 @@ pip install -r requirements.txt
 
 Reinicie o agente depois de instalar.
 
-## Uso rápido
+## Como usar
 
 Peça em linguagem normal:
 
 - "30 padarias em Pernambuco"
 - "20 academias em Recife"
-- "Clínicas em Salvador e Feira de Santana"
-- "Brasil inteiro, 20 por estado"
+- "4 clínicas em Salvador"
 - "Adicione essas empresas na planilha leads.csv"
 
-A skill pesquisa, confirma os dados públicos, monta o `dados.json` e roda os
-comandos abaixo por você. Se quiser rodar na mão, é só usar a tabela.
-
-## Google Maps (opcional)
-
-Sim, a skill pode buscar empresas no Google Maps quando o agente tiver
-**Playwright MCP** ou outro navegador:
-
-- abre `https://www.google.com/maps/search/{segmento}+{cidade}`;
-- lê nome, endereço, telefone e site na ficha do lugar;
-- usa o Maps como **descoberta** e confirma os dados no site da empresa;
-- trata Instagram, Facebook, Linktree, iFood e Doctoralia como rede
-  social/agregador, não como site próprio;
-- se o Maps pedir login, mostrar CAPTCHA ou bloquear, volta para a busca web.
-
-O telefone do Maps **não** é evidência de WhatsApp. O verde no WhatsApp continua
-dependendo de um link `wa.me`, `api.whatsapp.com` ou de um botão/texto público
-que diga que o número é WhatsApp.
-
-Passo a passo e comandos de Playwright: [references/google-maps.md](references/google-maps.md).
-
-## Comandos principais
+A skill roda os comandos por você. Para rodar na mão:
 
 | Objetivo | Comando |
 | --- | --- |
-| Criar CSV + XLSX formatado | `python scripts/planilha.py csv leads.csv dados.json` |
-| Formatar um CSV que já existe | `python scripts/planilha.py formatar leads.csv` |
-| Adicionar empresas a um CSV existente | `python scripts/planilha.py csv-adicionar leads.csv dados.json` |
-| Criar XLSX antigo de 4 colunas | `python scripts/planilha.py criar leads.xlsx dados.json` |
-| Adicionar a um XLSX antigo | `python scripts/planilha.py adicionar leads.xlsx dados.json` |
+| Criar CSV + XLSX | `python scripts/planilha.py csv leads.csv dados.json` |
+| Formatar CSV existente | `python scripts/planilha.py formatar leads.csv` |
+| Adicionar a CSV existente | `python scripts/planilha.py csv-adicionar leads.csv dados.json` |
 
-### O que cada comando gera
+Saídas:
 
 ```text
-csv leads.csv dados.json
-  -> leads.csv   (dados simples)
-  -> leads.xlsx  (colorido e compacto)
-
-formatar leads.csv
-  -> leads - formatado.xlsx
-
-csv-adicionar leads.csv dados.json
-  -> leads - atualizada.csv
-  -> leads - atualizada.xlsx
+csv leads.csv dados.json       -> leads.csv + leads.xlsx
+formatar leads.csv             -> leads - formatado.xlsx
+csv-adicionar leads.csv ...    -> leads - atualizada.csv + .xlsx
 ```
 
-Para escolher os nomes:
+Opções úteis:
 
 ```bash
 python scripts/planilha.py csv leads.csv dados.json --xlsx outro.xlsx
 python scripts/planilha.py formatar leads.csv --saida outro.xlsx
-python scripts/planilha.py csv-adicionar leads.csv dados.json --saida copia.csv --xlsx copia.xlsx
+python scripts/planilha.py csv-adicionar leads.csv dados.json --saida copia.csv
+python scripts/planilha.py csv leads.csv dados.json --nao-abrir
 ```
 
 Duplicadas (mesma empresa + telefone ou site) são ignoradas no incremento.
 
-## Formato do JSON
+## Google Maps
 
-```json
-[
-  {
-    "empresa": "Padaria Exemplo",
-    "whatsapp": "+55 81 91234-5678",
-    "whatsapp_evidencia": "https://wa.me/5581912345678 no site oficial",
-    "localizacao": "Boa Viagem · Recife",
-    "site": "https://www.padariaexemplo.com.br/menu",
-    "diagnostico": "Site sem HTTPS; não responsivo"
-  },
-  {
-    "empresa": "Mercado Sem Site",
-    "whatsapp": "+55 81 3232-1010",
-    "whatsapp_evidencia": "",
-    "localizacao": "Pina · Recife",
-    "site": "",
-    "diagnostico": ""
-  }
-]
-```
+Quando o agente tiver Playwright MCP, a skill pode abrir
+`google.com/maps/search/{segmento}+{cidade}`, ler nome, endereço, telefone e
+site da ficha e confirmar no site da empresa. Instagram, Facebook, Linktree,
+iFood e Doctoralia contam como rede social, não como site próprio.
 
-Campos aceitos: `empresa` (ou `nome`), `whatsapp` (ou `telefone`), `site`,
-`whatsapp_evidencia` (ou `evidencia`), `localizacao` e `diagnostico` (ou
-`motivo`).
+O telefone do Maps **não** é prova de WhatsApp. Se o Maps pedir login, mostrar
+CAPTCHA ou bloquear, a skill volta para a busca web.
 
-## Compatibilidade com Claude Code, OpenCode e MCP
+Detalhes: [references/google-maps.md](references/google-maps.md).
+
+## O que não faz
+
+- Não confirma oficialmente se um número tem WhatsApp.
+- Não cria o site do lead; só prospecta.
+- Não envia mensagem, não liga e não faz login.
+- Não burla CAPTCHA, bloqueio ou limite de site.
+- Não usa API paga do Google Maps.
+- Não faz scraping em massa.
+- Não coloca cor no CSV; isso é papel do XLSX.
+
+## Segurança
+
+- Só dados públicos de empresas.
+- Nenhuma senha, token ou chave é armazenada.
+- O CSV é protegido contra fórmulas maliciosas (`=`, `@`, `+`, `-`).
+- O arquivo de entrada nunca é alterado no modo incremento.
+- Em servidor/headless, use `--nao-abrir`.
+
+## Compatibilidade
 
 - O mesmo `SKILL.md` serve para Claude Code e OpenCode.
-- A skill não exige um MCP específico. Ela usa a ferramenta de pesquisa que o
-  agente tiver: busca nativa, web fetch ou navegador.
-- Com **Playwright MCP**, o agente pode abrir as páginas e conferir
-  HTTPS/viewport antes de preencher o diagnóstico:
-  - `browser_navigate` para abrir a URL;
-  - `browser_snapshot` para ler o conteúdo;
-  - `browser_evaluate` para checar `location.protocol` e a meta viewport;
-  - `browser_find` para localizar telefone, site e endereço no Google Maps.
-- O Google Maps é opcional e usa o mesmo navegador. Veja a seção
-  **Google Maps** acima.
-- A formatação do CSV/XLSX é feita por Python e `openpyxl`, sem depender de
-  MCP, navegador ou serviço externo.
+- Pesquisa com busca nativa, web fetch ou Playwright MCP.
+- A geração e a formatação são Python + `openpyxl`, sem MCP obrigatório.
 
-## Como o diagnóstico é escrito
+## Auditoria
 
-Abra o site quando existir e use no máximo dois problemas por linha:
-
-- `Site fora do ar`
-- `Site sem HTTPS`
-- `não responsivo` (sem meta viewport)
-- combinação: `Site sem HTTPS; não responsivo`
-- sem site: `Sem site`
-
-## Dúvidas comuns
-
-**O CSV abriu tudo em uma coluna no Excel?**
-Ele usa `;` como separador, que é o padrão do Excel em português. Se o seu
-Excel estiver configurado com vírgula, use `Dados > Texto para Colunas` e
-escolha `;`.
-
-**O verde e o vermelho não aparecem no CSV.**
-Isso é normal: CSV não guarda formatação. Abra o XLSX gerado junto.
-
-**O arquivo está bloqueado para gravação.**
-Feche o arquivo no Excel e rode o comando de novo. A skill nunca altera o
-arquivo de entrada; ela cria uma cópia.
-
-**O WhatsApp está verde, mas não tenho certeza se o número tem WhatsApp.**
-O verde significa que existe evidência pública (link `wa.me`, botão de
-WhatsApp ou texto da fonte). Não é confirmação oficial da API do WhatsApp.
-
-## Limite do WhatsApp
-
-Não dá para confirmar de forma definitiva se um número é WhatsApp. A skill só
-marca como validado quando encontra evidência pública. Confirmação total
-exigiria acesso oficial à API do WhatsApp — fora do escopo.
+O que funciona, o que não funciona e os defeitos corrigidos/restantes estão em
+[AUDITORIA.md](AUDITORIA.md).
 
 ## Licença
 

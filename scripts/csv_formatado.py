@@ -2,7 +2,7 @@
 """Formata um CSV de prospeccao em um XLSX compacto e colorido.
 
 Uso:
-    python csv_formatado.py entrada.csv [saida.xlsx]
+    python csv_formatado.py entrada.csv [saida.xlsx] [--nao-abrir]
 
 Regras de cor:
 - Cabecalho preto com letra branca.
@@ -14,15 +14,21 @@ Regras de cor:
 import argparse
 import csv
 import json
+import math
+import os
 import re
+import subprocess
 import sys
 import unicodedata
 from datetime import date
 from pathlib import Path
 
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
+try:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+except ImportError:
+    raise SystemExit("Instale a dependencia: pip install openpyxl")
 
 HEADERS = ["Empresa", "WhatsApp", "Localização", "Evidência", "Site", "Diagnóstico"]
 WIDTHS = [27, 17, 26, 38, 24, 16]
@@ -59,6 +65,8 @@ SITES_NAO_PROPRIOS = {
     "linktr.ee",
     "linkr.bio",
     "wa.me",
+    "wa.link",
+    "w.app",
     "api.whatsapp.com",
     "contate.me",
     "bit.ly",
@@ -105,10 +113,6 @@ def extrair_dominio(site):
     return texto
 
 
-def apenas_digitos(valor):
-    return re.sub(r"\D", "", valor or "")
-
-
 def evidencia_curta(texto):
     texto = limpar(texto)
     if not texto:
@@ -147,11 +151,23 @@ def detectar_delimitador(caminho):
         amostra = caminho.read_text(encoding="utf-8-sig")[:8192]
     except OSError:
         return ";"
-    try:
-        return csv.Sniffer().sniff(amostra, delimiters=";,\t").delimiter
-    except csv.Error:
-        primeira = amostra.splitlines()[0] if amostra.splitlines() else ""
-        return ";" if primeira.count(";") >= primeira.count(",") and ";" in primeira else ","
+    contagens = {";": 0, ",": 0, "\t": 0}
+    for linha in amostra.splitlines()[:10]:
+        for delimitador in contagens:
+            contagens[delimitador] += linha.count(delimitador)
+    escolhido = max(contagens, key=lambda delimitador: (contagens[delimitador], delimitador == ";"))
+    return escolhido if contagens[escolhido] else ";"
+
+
+def mapear_cabecalho(linha):
+    mapa = {}
+    for indice, titulo in enumerate(linha):
+        chave = normalizar_chave(titulo)
+        for campo, aliases in ALIASES.items():
+            if chave in aliases:
+                mapa[campo] = indice
+                break
+    return mapa
 
 
 def ler_csv(caminho):
@@ -165,21 +181,24 @@ def ler_csv(caminho):
     if not linhas:
         raise SystemExit("CSV vazio: %s" % caminho)
 
-    cabecalho = linhas[0]
+    indice_cabecalho = None
     mapa = {}
-    for indice, titulo in enumerate(cabecalho):
-        chave = normalizar_chave(titulo)
-        for campo, aliases in ALIASES.items():
-            if chave in aliases:
-                mapa[campo] = indice
-                break
-    if "empresa" not in mapa:
-        raise SystemExit(
-            "CSV sem coluna de empresa. Use um cabecalho com Empresa ou Nome."
-        )
+    for indice, linha in enumerate(linhas[:10]):
+        candidato = mapear_cabecalho(linha)
+        if "empresa" in candidato and len(candidato) >= 2:
+            indice_cabecalho = indice
+            mapa = candidato
+            break
+    if indice_cabecalho is None:
+        mapa = mapear_cabecalho(linhas[0])
+        if "empresa" not in mapa:
+            raise SystemExit(
+                "CSV sem coluna de empresa. Use um cabecalho com Empresa ou Nome."
+            )
+        indice_cabecalho = 0
 
     registros = []
-    for linha in linhas[1:]:
+    for linha in linhas[indice_cabecalho + 1 :]:
         def valor(campo):
             indice = mapa.get(campo)
             if indice is None or indice >= len(linha):
@@ -208,7 +227,7 @@ def ler_csv(caminho):
     return registros
 
 
-def criar_resumo(wb, total, sem_site, fora_do_ar, whatsapp_validado):
+def criar_resumo(wb):
     ws = wb.create_sheet("Resumo")
     ws.sheet_view.showGridLines = False
     ws.column_dimensions["A"].width = 34
@@ -238,6 +257,14 @@ def criar_resumo(wb, total, sem_site, fora_do_ar, whatsapp_validado):
     ws["A9"].font = Font(size=9, italic=True, color="7F7F7F")
     ws.merge_cells("A9:B9")
     ws["A9"].alignment = Alignment(wrap_text=True, vertical="top")
+
+
+def estimar_linhas(texto, largura, tamanho_fonte):
+    if not texto:
+        return 1
+    fator = max(0.7, 10.0 / tamanho_fonte)
+    caracteres_por_linha = max(8, int(largura * fator))
+    return max(1, math.ceil(len(str(texto)) / caracteres_por_linha))
 
 
 def gerar_xlsx(registros, saida):
@@ -319,7 +346,14 @@ def gerar_xlsx(registros, saida):
         else:
             celula.font = Font(color="000000", size=9.5)
 
-        ws.row_dimensions[indice].height = 28
+        linhas = max(
+            estimar_linhas(empresa, WIDTHS[0], 9.5),
+            estimar_linhas(localizacao, WIDTHS[2], 9),
+            estimar_linhas(evidencia, WIDTHS[3], 8),
+            estimar_linhas(site or "Sem site", WIDTHS[4], 9),
+            estimar_linhas(diagnostico, WIDTHS[5], 9.5),
+        )
+        ws.row_dimensions[indice].height = min(64, max(24, linhas * 12 + 4))
 
     ultima = len(registros) + 1
     ws.freeze_panes = "A2"
@@ -328,21 +362,28 @@ def gerar_xlsx(registros, saida):
     ws.page_setup.fitToWidth = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-    sem_site = sum(1 for item in registros if not extrair_dominio(item.get("site")))
-    fora_do_ar = sum(
-        1 for item in registros if "fora do ar" in normalizar_chave(item.get("diagnostico"))
-    )
-    whatsapp_validado = sum(
-        1 for item in registros if item.get("whatsapp") and item.get("whatsapp_evidencia")
-    )
-    criar_resumo(wb, len(registros), sem_site, fora_do_ar, whatsapp_validado)
+    criar_resumo(wb)
 
     saida.parent.mkdir(parents=True, exist_ok=True)
     wb.save(saida)
     return saida
 
 
-def formatar_csv(entrada, saida=None):
+def abrir_arquivo(caminho):
+    try:
+        if os.name == "nt":
+            os.startfile(str(caminho))
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(caminho)])
+        else:
+            subprocess.Popen(["xdg-open", str(caminho)])
+        return True
+    except Exception as exc:
+        print("Aviso: nao foi possivel abrir o arquivo: %s" % exc, file=sys.stderr)
+        return False
+
+
+def formatar_csv(entrada, saida=None, abrir=True):
     entrada = Path(entrada)
     registros = ler_csv(entrada)
     if saida is None:
@@ -354,6 +395,8 @@ def formatar_csv(entrada, saida=None):
         if saida.exists():
             raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % saida)
     gerar_xlsx(registros, saida)
+    if abrir:
+        abrir_arquivo(saida)
     resumo = {
         "csv": str(entrada),
         "xlsx": str(saida),
@@ -376,12 +419,9 @@ def principal():
     parser = argparse.ArgumentParser(description="Formata CSV de prospeccao em XLSX colorido")
     parser.add_argument("entrada", help="CSV de entrada")
     parser.add_argument("saida", nargs="?", help="XLSX de saida (opcional)")
+    parser.add_argument("--nao-abrir", action="store_true", help="Nao abrir o XLSX no Excel")
     args = parser.parse_args()
-    try:
-        import openpyxl  # noqa: F401
-    except ImportError:
-        raise SystemExit("Instale a dependencia: pip install openpyxl")
-    formatar_csv(args.entrada, args.saida)
+    formatar_csv(args.entrada, args.saida, abrir=not args.nao_abrir)
 
 
 if __name__ == "__main__":

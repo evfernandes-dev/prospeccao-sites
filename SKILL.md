@@ -4,7 +4,7 @@ description: Prospecta empresas de qualquer segmento (clínica, padaria, academi
 license: MIT
 compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch ou Playwright MCP). Google Maps é opcional via Playwright MCP/navegador.
 metadata:
-  version: 1.2.0
+  version: 2.0.0
   author: evfernandes-dev
 ---
 
@@ -23,6 +23,8 @@ evidência, site e diagnóstico. Responda no idioma do usuário.
 - Sem pesquisa disponível, pare e diga o que habilitar.
 - Sempre entregue o CSV e o XLSX formatado. O CSV é texto puro e não tem cor;
   o XLSX é a versão visual.
+- Abra o XLSX no Excel ao final. Em servidor/headless, use `--nao-abrir`.
+- O script protege o CSV contra fórmulas maliciosas (`=`, `@`, `+`, `-`).
 
 ## Fluxo
 
@@ -115,6 +117,7 @@ python "<skill_dir>/scripts/planilha.py" csv "prospeccao_padarias_pe.csv" prospe
 
 Saída: `prospeccao_padarias_pe.csv` + `prospeccao_padarias_pe.xlsx`.
 Use `--xlsx outro.xlsx` para escolher o nome do XLSX.
+O XLSX é aberto no Excel automaticamente; use `--nao-abrir` para evitar.
 
 CSV que já existe (só formata, sem alterar o CSV):
 
@@ -123,6 +126,7 @@ python "<skill_dir>/scripts/planilha.py" formatar "planilha.csv"
 ```
 
 Saída: `planilha - formatado.xlsx`. Use `--saida outro.xlsx` para escolher.
+O XLSX é aberto no Excel automaticamente; use `--nao-abrir` para evitar.
 
 Adicionar empresas a um CSV existente (grava em cópia):
 
@@ -132,9 +136,7 @@ python "<skill_dir>/scripts/planilha.py" csv-adicionar "planilha.csv" prospeccao
 
 Saída: `planilha - atualizada.csv` + `planilha - atualizada.xlsx`.
 Use `--saida` e `--xlsx` para escolher os nomes.
-
-Os comandos antigos `criar` e `adicionar` continuam disponíveis para gerar o
-XLSX de 4 colunas no formato legado.
+O XLSX é aberto no Excel automaticamente; use `--nao-abrir` para evitar.
 
 ### 6. Conferir e responder
 
@@ -174,8 +176,8 @@ Versão visual e compacta do mesmo CSV:
 - Aba `Resumo` com total, sem site, sites fora do ar, WhatsApp validado e
   % sem site funcional.
 
-O XLSX é gerado automaticamente pelo comando `csv`, `formatar` ou
-`csv-adicionar`.
+O XLSX é gerado e aberto no Excel automaticamente pelos comandos `csv`,
+`formatar` e `csv-adicionar`. Use `--nao-abrir` em servidor/headless.
 
 ## Compatibilidade
 
@@ -210,9 +212,13 @@ marca como validado apenas com evidência pública (`wa.me`,
 Confirmação total exigiria acesso oficial à API do WhatsApp, o que está fora do
 escopo.
 
+## Auditoria
+
+O que funciona, o que não funciona e os defeitos corrigidos/restantes estão em
+`AUDITORIA.md`.
+
 ## Personalizar
 
 Para exibir o segmento no lugar de "Empresa" (ex.: "Padaria"), troque
-`HEADERS` em `scripts/planilha.py` e `HEADERS` em `scripts/csv_formatado.py`.
-Para mudar o cabeçalho do CSV, ajuste `CSV_HEADERS` em `scripts/planilha.py`.
-Nada mais muda.
+`HEADERS` em `scripts/csv_formatado.py` e `CSV_HEADERS` em
+`scripts/planilha.py`. Nada mais muda.
