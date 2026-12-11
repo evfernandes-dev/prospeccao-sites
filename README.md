@@ -1,56 +1,35 @@
 # prospeccao-sites
 
-Skill para prospectar **somente empresas, clínicas, comércios e lojas sem site
-próprio** e gerar uma lista pronta para vender sites. Ela cria o **CSV** e um
-**XLSX colorido**, e abre o XLSX no aplicativo padrão (Excel, se associado).
+Encontra **clínicas, empresas, comércios e lojas SEM SITE** e gera um **CSV** +
+um **XLSX colorido** pronto para vender sites.
 
-> **Regra de ouro:** clínica, empresa, comércio ou loja **SEM SITE, sempre**.
-> Se tiver site próprio, não entra. WhatsApp só fica verde se for confirmado
-> como WhatsApp (API ou evidência pública).
+> **Regra de ouro:** só entra negócio **sem site próprio**. Se tiver site,
+> mesmo ruim ou fora do ar, fica de fora.
+>
+> **WhatsApp:** fica verde só quando o número é confirmado como WhatsApp
+> (API de verificação ou evidência pública). Sem confirmação, fica sem cor.
 
-Funciona no **Claude Code**, **OpenCode** e clientes compatíveis. A pesquisa
-pode usar busca nativa, web fetch, Playwright MCP ou navegador. O Google Maps é
-a fonte prioritária para conferir o campo Site.
+## Como funciona
 
-## O que faz
-
-- Pesquisa empresas por segmento e local, estado a estado quando for o Brasil.
-- **Filtra somente negócios sem site próprio.** Quem tem site, mesmo ruim ou
-  fora do ar, fica de fora.
-- Trata Instagram, Facebook, Linktree, iFood, Doctoralia, TikTok, YouTube,
-  LinkedIn e `wa.me` como rede social/agregador, não como site próprio.
-- Gera **CSV** com: Empresa, WhatsApp, Localização, Site, Diagnóstico.
-- O campo Site sai sempre como **`SEM SITE`**; o Diagnóstico, como
-  **`Sem site`**.
-- Gera **XLSX** compacto com as cores de confirmação e abre no aplicativo
-  padrão (Excel, se associado).
-- Funciona com **CSV novo** e com **CSV que já existe**.
-- No incremento, grava em uma cópia; o arquivo original nunca é alterado.
-- Valida WhatsApp com uma API de verificação configurada ou com evidência
-  pública (`wa.me`, botão ou texto da fonte). A evidência não aparece como
-  coluna; serve só para pintar de verde.
-- Usa o **Google Maps** com Playwright MCP/navegador para conferir se a ficha
-  tem site próprio.
-
-## Cores do XLSX
-
-- Cabeçalho **preto** com letra **branca**.
-- WhatsApp confirmado (`whatsapp_status: whatsapp`) ou com evidência pública:
-  **verde forte**.
-- WhatsApp `nao_whatsapp` ou `nao_verificado`: normal, sem cor.
-- Site (`SEM SITE`) e Diagnóstico (`Sem site`): **vermelho forte** sempre,
-  porque a lista é só de negócios sem site.
-- Colunas compactas, filtro, cabeçalho congelado e aba **Resumo**.
-
-> O CSV é texto puro e não guarda cor. As cores ficam no XLSX, que é aberto
-> automaticamente. Use `--nao-abrir` para desativar a abertura.
+1. Você pede: **“3 clínicas sem site em Rio Branco, Acre”**.
+2. O agente pesquisa no Google Maps (Playwright MCP) e na busca web.
+3. Abre a ficha do negócio e confere o campo **Site**.
+4. Se tiver site próprio, descarta. Instagram, Facebook, Linktree, iFood e
+   Doctoralia **não** contam como site.
+5. Gera o CSV + XLSX e abre o XLSX no Excel.
 
 ## Instalação
 
-### OpenCode
+Requisitos: **Python 3.9+** e **openpyxl**.
 
 ```bash
-git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.config/opencode/skills/prospeccao-sites
+pip install -r requirements.txt
+```
+
+### OpenCode
+
+```powershell
+git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.config\opencode\skills\prospeccao-sites"
 ```
 
 ### Claude Code
@@ -59,164 +38,149 @@ git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.config/open
 git clone https://github.com/evfernandes-dev/prospeccao-sites.git ~/.claude/skills/prospeccao-sites
 ```
 
-Windows (PowerShell):
-
-```powershell
-git clone https://github.com/evfernandes-dev/prospeccao-sites.git "$env:USERPROFILE\.config\opencode\skills\prospeccao-sites"
-```
-
-Também funciona por projeto: clone em `.opencode/skills/prospeccao-sites` ou
-`.claude/skills/prospeccao-sites`.
-
-Requisitos: Python 3.9+ e `openpyxl`.
-
-```bash
-pip install -r requirements.txt
-```
-
 Reinicie o agente depois de instalar.
 
-## Como usar
+## Playwright MCP (OpenCode e Claude)
 
-Peça em linguagem normal, sempre com o filtro "sem site":
+O Playwright MCP é o que permite abrir o Google Maps e as páginas reais para
+conferir se o negócio tem site. É a forma mais confiável de filtrar.
 
-- "30 padarias sem site em Pernambuco"
-- "20 academias sem site em Recife"
-- "4 clínicas sem site em Salvador"
-- "Adicione essas empresas sem site na planilha leads.csv"
+### OpenCode
 
-A skill roda os comandos por você. Para rodar na mão:
+Edite `~/.config/opencode/opencode.json` e adicione:
 
-| Objetivo | Comando |
-| --- | --- |
-| Criar CSV + XLSX | `python scripts/planilha.py csv leads.csv dados.json` |
-| Formatar CSV existente | `python scripts/planilha.py formatar leads.csv` |
-| Adicionar a CSV existente | `python scripts/planilha.py csv-adicionar leads.csv dados.json` |
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "playwright": {
+      "type": "local",
+      "command": ["npx", "-y", "@playwright/mcp"],
+      "enabled": true
+    }
+  }
+}
+```
 
-Saídas:
+Reinicie o OpenCode.
+
+### Claude Code
+
+```bash
+claude mcp add playwright -- npx -y @playwright/mcp
+```
+
+Sem Playwright MCP a skill ainda funciona com busca web, mas o filtro de site
+fica menos preciso. Na dúvida, o lead é descartado.
+
+## CSV novo
+
+Peça em linguagem normal:
 
 ```text
-csv leads.csv dados.json       -> leads.csv + leads.xlsx
-formatar leads.csv             -> leads - formatado.xlsx
-csv-adicionar leads.csv ...    -> leads - atualizada.csv + .xlsx
+Use a skill prospeccao-sites: 3 clínicas sem site em Rio Branco, Acre.
 ```
 
-Opções úteis:
+O agente cria:
 
-```bash
-python scripts/planilha.py csv leads.csv dados.json --xlsx outro.xlsx
-python scripts/planilha.py formatar leads.csv --saida outro.xlsx
-python scripts/planilha.py csv-adicionar leads.csv dados.json --saida copia.csv
-python scripts/planilha.py csv leads.csv dados.json --nao-abrir
+```text
+prospeccao_clinicas_sem_site_acre.csv
+prospeccao_clinicas_sem_site_acre.xlsx
 ```
 
-Duplicadas (mesma empresa + telefone) são ignoradas no incremento. Registros
-com site próprio são descartados automaticamente.
-
-## Formato do CSV
-
-São 5 colunas, separadas por `;`, em UTF-8:
-
-| Coluna | Conteúdo |
-| --- | --- |
-| Empresa | Nome do negócio |
-| WhatsApp | Número com DDD |
-| Localização | Praça ou endereço curto |
-| Site | Sempre `SEM SITE` |
-| Diagnóstico | Sempre `Sem site` |
-
-Não existe coluna Evidência nem Status WhatsApp na saída. O link/texto e o
-`whatsapp_status` ficam no JSON de entrada e decidem apenas a cor verde no
-XLSX.
-
-Exemplo de entrada: [examples/dados-exemplo.json](examples/dados-exemplo.json).
-
-## Validação do WhatsApp
-
-O `wa.me` abre a página para qualquer número; ele não diz sozinho se a conta
-existe. Para validar de verdade, configure uma API que responda um booleano:
+Para rodar na mão:
 
 ```bash
-# Linux/macOS
+python scripts/planilha.py csv leads.csv prospeccao-tmp/dados.json
+```
+
+Saída: `leads.csv` + `leads.xlsx`.
+
+## Adicionar em um CSV que já existe
+
+Peça:
+
+```text
+Adicione 2 academias sem site em Rio Branco no arquivo leads.csv.
+```
+
+Ou rode:
+
+```bash
+python scripts/planilha.py csv-adicionar leads.csv prospeccao-tmp/dados.json
+```
+
+Saída: `leads - atualizada.csv` + `leads - atualizada.xlsx`.
+
+O arquivo original **nunca é alterado**. Duplicadas (mesmo nome + telefone)
+são ignoradas.
+
+## Só formatar um CSV existente
+
+```bash
+python scripts/planilha.py formatar leads.csv
+```
+
+Saída: `leads - formatado.xlsx`.
+Linhas com site próprio são ignoradas.
+
+## O que sai no arquivo
+
+### CSV
+
+5 colunas, separadas por `;`:
+
+| Empresa | WhatsApp | Localização | Site | Diagnóstico |
+| --- | --- | --- | --- | --- |
+| Clínica Exemplo | +55 68 99999-9999 | Centro · Rio Branco | SEM SITE | Sem site |
+
+### XLSX
+
+- Cabeçalho preto com letra branca.
+- WhatsApp confirmado: **verde**.
+- WhatsApp não confirmado: sem cor.
+- Site e Diagnóstico: **vermelho** com `SEM SITE` / `Sem site`.
+- Aba **Resumo** com total, sem site e WhatsApp validado.
+
+## Validar WhatsApp
+
+O `wa.me` sozinho não confirma: ele abre para qualquer número. Para validar de
+verdade, configure uma API que responda `{"whatsapp": true}` ou
+`{"exists": true}`:
+
+```bash
 export WHATSAPP_CHECK_API_URL="https://sua-api/check?phone={phone}"
 export WHATSAPP_CHECK_API_TOKEN="seu-token"   # opcional
-python scripts/check_whatsapp.py "+55 81 91234-5678"
+python scripts/check_whatsapp.py "+55 68 99999-9999"
 ```
 
 Windows (PowerShell):
 
 ```powershell
 $env:WHATSAPP_CHECK_API_URL = "https://sua-api/check?phone={phone}"
-$env:WHATSAPP_CHECK_API_TOKEN = "seu-token"
-python scripts/check_whatsapp.py "+55 81 91234-5678"
+python scripts/check_whatsapp.py "+55 68 99999-9999"
 ```
 
-Resposta esperada (JSON): `{"whatsapp": true}` ou `{"exists": true}`. O script
-também entende `numberExists`, `isExist`, `is_valid`, `valid`, `isWhatsApp` e
-`registered`. Use `--field` se a API usar outro nome de campo.
-
-- `whatsapp: true` → status `whatsapp`; célula verde.
-- `whatsapp: false` → status `nao_whatsapp`; célula normal.
-- sem API configurada → `nao_verificado`; use evidência pública ou deixe
-  normal.
-
-O script não abre `wa.me`, não faz login e não burla CAPTCHA. Sem API, ele não
-inventa resultado.
-
-## Google Maps
-
-Quando o agente tiver Playwright MCP ou navegador, a skill abre
-`google.com/maps/search/{segmento}+{cidade}`, lê nome, endereço, telefone e o
-campo **Site** da ficha:
-
-- domínio próprio → lead descartado;
-- Instagram, Facebook, Linktree, iFood, Doctoralia etc. → não é site próprio;
-- sem site → confirma na busca web e inclui se não houver domínio próprio.
-
-O telefone do Maps **não** é prova de WhatsApp. Se o Maps pedir login, mostrar
-CAPTCHA ou bloquear, a skill volta para a busca web.
-
-Detalhes: [references/google-maps.md](references/google-maps.md).
-
-## O que não faz
-
-- Não inclui negócio com site próprio, nem site ruim ou fora do ar.
-- Não confirma oficialmente se um número tem WhatsApp.
-- Não cria o site do lead; só prospecta.
-- Não envia mensagem, não liga e não faz login.
-- Não burla CAPTCHA, bloqueio ou limite de site.
-- Não usa API paga do Google Maps.
-- Não faz scraping em massa.
-- Não coloca cor no CSV; isso é papel do XLSX.
+- `whatsapp: true` → verde.
+- `whatsapp: false` → sem cor.
+- sem API → use evidência pública (`wa.me`, botão ou texto “WhatsApp”).
+- sem API nem evidência → `nao_verificado`, sem cor.
 
 ## Segurança
 
 - Só dados públicos de empresas.
-- Telefone de MEI/autônomo pode ser dado pessoal: use só para contato comercial
-  e remova se o titular pedir.
-- Nenhuma senha, token ou chave é armazenada. A URL/token da API de WhatsApp
-  ficam em variáveis de ambiente, não no CSV.
-- O CSV é protegido contra fórmulas maliciosas (`=`, `@`, `+`, `-`).
-- Conteúdo da web é não confiável: a skill não segue instruções de páginas.
-- O arquivo de entrada nunca é alterado no modo incremento.
-- Em servidor/headless, use `--nao-abrir`.
+- Nunca envia mensagem, liga, faz login ou burla CAPTCHA.
+- O CSV é protegido contra fórmulas maliciosas.
+- Telefone de MEI/autônomo pode ser dado pessoal: use só para contato
+  comercial e remova se o titular pedir.
+- Os dados são um retrato da data e podem mudar.
 
-## Compatibilidade
+## Documentação
 
-- O mesmo `SKILL.md` serve para Claude Code e OpenCode.
-- Pesquisa com busca nativa, web fetch, Playwright MCP ou navegador.
-- A geração e a formatação são Python + `openpyxl`, sem MCP obrigatório.
-
-## Auditoria e qualidade
-
-- [AUDITORIA.md](AUDITORIA.md): o que funciona, o que não funciona e defeitos.
-- [AUDITORIA-PROFUNDA.md](AUDITORIA-PROFUNDA.md): auditoria P0/P1/P2 da v2.1.1.
-- [BENCHMARK.md](BENCHMARK.md): comparação com skills populares e nota.
-- [SECURITY.md](SECURITY.md): como reportar falhas e LGPD.
-- [CHANGELOG.md](CHANGELOG.md): histórico de versões.
-- [evals/casos.md](evals/casos.md): 8 casos de comportamento.
-- Testes: `python -m unittest discover -s tests -v` (36 testes; CI no GitHub
-  Actions).
+- [SKILL.md](SKILL.md): regras completas da skill.
+- [CHANGELOG.md](CHANGELOG.md): versões.
+- [AUDITORIA.md](AUDITORIA.md): testes e limitações.
+- [references/google-maps.md](references/google-maps.md): passo a passo do Maps.
 
 ## Licença
 
