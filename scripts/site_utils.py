@@ -35,7 +35,21 @@ SITES_NAO_PROPRIOS = {
     "linkedin.com",
 }
 
-VALORES_SEM_SITE = {"sem site", "nao tem site", "-"}
+VALORES_SEM_SITE = {"sem site", "nao tem site", "-", "sem site proprio", "nao possui site"}
+SEM_SITE = "SEM SITE"
+DIAGNOSTICO_SEM_SITE = "Sem site"
+
+STATUS_WHATSAPP = {"whatsapp", "sim", "validado", "verificado", "true", "1"}
+STATUS_NAO_WHATSAPP = {
+    "nao whatsapp",
+    "invalido",
+    "invalid",
+    "false",
+    "0",
+    "nao",
+    "nao e whatsapp",
+    "nao possui whatsapp",
+}
 
 
 def normalizar_chave(texto):
@@ -65,3 +79,27 @@ def extrair_dominio(site):
         if texto == dominio or texto.endswith("." + dominio):
             return ""
     return texto
+
+
+def tem_site_proprio(site):
+    return bool(extrair_dominio(site))
+
+
+def normalizar_status_whatsapp(valor):
+    chave = normalizar_chave(valor)
+    if chave in STATUS_WHATSAPP:
+        return "whatsapp"
+    if chave in STATUS_NAO_WHATSAPP:
+        return "nao_whatsapp"
+    return "nao_verificado"
+
+
+def whatsapp_confirmado(whatsapp, status="", evidencia=""):
+    if not limpar(whatsapp):
+        return False
+    status = normalizar_status_whatsapp(status)
+    if status == "whatsapp":
+        return True
+    if status == "nao_whatsapp":
+        return False
+    return bool(limpar(evidencia))

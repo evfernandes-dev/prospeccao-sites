@@ -100,7 +100,10 @@ substitui a externa.
 
 ## Riscos que continuam
 
-- WhatsApp: evidência pública não é confirmação oficial.
+- WhatsApp: a API configurada confirma; a evidência pública é forte, mas não
+  é confirmação oficial.
+- Sem site: a ausência é confirmada em fontes públicas; pode existir site não
+  indexado ou não publicado, por isso a regra é descartar na dúvida.
 - Google Maps: layout e bloqueios mudam; não há API paga.
 - Sites: 403/429 são “bloqueado”, não “fora do ar”.
 - Dados públicos podem estar desatualizados.
@@ -109,6 +112,7 @@ substitui a externa.
 ## Conclusão
 
 A prospeccao-sites está acima da média em documentação, segurança e cuidado
-com o arquivo do usuário. A auditoria externa deu 6,5/10 na v2.1.0; as v2.1.1
-e v2.1.2 corrigiram os P0 e F1/F4, mas ainda precisa de nova auditoria, evals
-automáticos, plugin/marketplace e prova social.
+com o arquivo do usuário. A auditoria externa deu 6,5/10 na v2.1.0; as versões
+seguintes corrigiram os P0/F1/F4 e a v2.3.0 trouxe o filtro somente sem site e
+a validação de WhatsApp por API configurável. Ainda precisa de nova auditoria,
+evals automáticos, plugin/marketplace e prova social.

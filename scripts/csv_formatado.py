@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Formata um CSV de prospeccao em um XLSX compacto e colorido.
+"""Formata um CSV de empresas sem site em um XLSX compacto e colorido.
 
 Uso:
     python csv_formatado.py entrada.csv [saida.xlsx] [--nao-abrir]
@@ -8,7 +8,8 @@ Regras de cor:
 - Cabecalho preto com letra branca.
 - WhatsApp com evidencia publica: verde forte.
 - WhatsApp sem evidencia: normal.
-- Site e Diagnostico: vermelho forte quando nao ha site funcional.
+- Site sempre "SEM SITE" e Diagnostico "Sem site", em vermelho forte.
+- Nao existe coluna de evidencia na saida; ela so valida o WhatsApp.
 """
 
 import argparse
@@ -23,7 +24,13 @@ import unicodedata
 from datetime import date
 from pathlib import Path
 
-from site_utils import extrair_dominio
+from site_utils import (
+    DIAGNOSTICO_SEM_SITE,
+    SEM_SITE,
+    extrair_dominio,
+    normalizar_status_whatsapp,
+    whatsapp_confirmado,
+)
 
 try:
     from openpyxl import Workbook
@@ -32,8 +39,8 @@ try:
 except ImportError:
     raise SystemExit("Instale a dependencia: pip install openpyxl")
 
-HEADERS = ["Empresa", "WhatsApp", "Localização", "Evidência", "Site", "Diagnóstico"]
-WIDTHS = [27, 17, 26, 38, 24, 16]
+HEADERS = ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"]
+WIDTHS = [27, 17, 26, 24, 16]
 
 BLACK = "000000"
 GREEN = "00B050"
@@ -49,6 +56,14 @@ BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 ALIASES = {
     "empresa": {"empresa", "nome", "nome fantasia", "nome fantasia empresa", "cliente"},
     "whatsapp": {"whatsapp", "telefone", "celular", "fone", "tel", "telefone whatsapp"},
+    "whatsapp_status": {
+        "whatsapp status",
+        "status whatsapp",
+        "status do whatsapp",
+        "validacao whatsapp",
+        "whatsapp validado",
+        "status",
+    },
     "localizacao": {"localizacao", "local", "endereco", "cidade", "bairro"},
     "evidencia": {
         "evidencia",
@@ -58,7 +73,7 @@ ALIASES = {
         "fonte whatsapp",
     },
     "site": {"site", "website", "url", "dominio"},
-    "diagnostico": {"diagnostico", "motivo", "observacao", "status"},
+    "diagnostico": {"diagnostico", "motivo", "observacao"},
 }
 
 def normalizar_chave(texto):
@@ -79,14 +94,6 @@ def texto_seguro(valor):
     if texto.startswith("="):
         texto = "'" + texto
     return texto
-
-
-def evidencia_curta(texto):
-    texto = limpar(texto)
-    if not texto:
-        return ""
-    encontrado = re.match(r"(https?://\S+)", texto)
-    return encontrado.group(1) if encontrado else texto
 
 
 def local_compacto(texto):
@@ -176,26 +183,25 @@ def ler_csv(caminho):
         empresa = texto_seguro(valor("empresa"))
         if not empresa:
             continue
-        site = extrair_dominio(valor("site"))
-        diagnostico = texto_seguro(valor("diagnostico"))
-        if not site and not diagnostico:
-            diagnostico = "Sem site"
+        if extrair_dominio(valor("site")):
+            continue
         registros.append(
             {
                 "empresa": empresa,
                 "whatsapp": texto_seguro(valor("whatsapp")),
+                "whatsapp_status": normalizar_status_whatsapp(valor("whatsapp_status")),
                 "localizacao": texto_seguro(valor("localizacao")),
                 "whatsapp_evidencia": texto_seguro(valor("evidencia")),
-                "site": site,
-                "diagnostico": diagnostico,
+                "site": "",
+                "diagnostico": DIAGNOSTICO_SEM_SITE,
             }
         )
     if not registros:
-        raise SystemExit("Nenhuma linha valida encontrada no CSV.")
+        raise SystemExit("Nenhuma linha sem site proprio encontrada no CSV.")
     return registros
 
 
-def criar_resumo(wb):
+def criar_resumo(wb, whatsapp_validado):
     ws = wb.create_sheet("Resumo")
     ws.sheet_view.showGridLines = False
     ws.column_dimensions["A"].width = 34
@@ -206,15 +212,9 @@ def criar_resumo(wb):
 
     linhas = [
         (3, "Total de leads", "=COUNTA(Leads!A:A)-1", "0"),
-        (4, "Leads sem site", '=COUNTIF(Leads!E:E,"Sem site")', "0"),
-        (5, "Sites fora do ar", '=COUNTIF(Leads!F:F,"*fora do ar*")', "0"),
-        (
-            6,
-            "WhatsApp com evidência pública",
-            '=COUNTIFS(Leads!B:B,"?*",Leads!D:D,"?*")-1',
-            "0",
-        ),
-        (7, "% sem site funcional", "=IF(B3=0,0,(B4+B5)/B3)", "0.0%"),
+        (4, "Leads sem site", '=COUNTIF(Leads!D:D,"SEM SITE")', "0"),
+        (5, "WhatsApp com evidência pública", whatsapp_validado, "0"),
+        (6, "% sem site", "=IF(B3=0,0,B4/B3)", "0.0%"),
     ]
     for linha, rotulo, formula, formato in linhas:
         ws.cell(row=linha, column=1, value=rotulo).font = Font(color="404040")
@@ -223,13 +223,14 @@ def criar_resumo(wb):
         celula.font = Font(bold=True, color="404040")
         celula.alignment = Alignment(horizontal="center")
 
-    ws["A9"] = (
-        "Retrato de %s. Dados públicos; evidência de WhatsApp não é confirmação oficial."
+    ws["A8"] = (
+        "Retrato de %s. Apenas leads sem site próprio. "
+        "Evidência de WhatsApp é pública, não confirmação oficial."
         % date.today().strftime("%d/%m/%Y")
     )
-    ws["A9"].font = Font(size=9, italic=True, color="7F7F7F")
-    ws.merge_cells("A9:B9")
-    ws["A9"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws["A8"].font = Font(size=9, italic=True, color="7F7F7F")
+    ws.merge_cells("A8:B8")
+    ws["A8"].alignment = Alignment(wrap_text=True, vertical="top")
 
 
 def estimar_linhas(texto, largura, tamanho_fonte):
@@ -256,15 +257,19 @@ def gerar_xlsx(registros, saida):
         ws.column_dimensions[get_column_letter(coluna)].width = WIDTHS[coluna - 1]
     ws.row_dimensions[1].height = 22
 
+    whatsapp_validado = 0
     for indice, item in enumerate(registros, start=2):
         empresa = texto_seguro(item.get("empresa"))
         whatsapp = texto_seguro(item.get("whatsapp"))
         localizacao = local_compacto(item.get("localizacao"))
-        evidencia = evidencia_curta(item.get("whatsapp_evidencia"))
-        site = extrair_dominio(item.get("site"))
-        diagnostico = texto_seguro(item.get("diagnostico"))
-        if not site and not diagnostico:
-            diagnostico = "Sem site"
+        evidencia = limpar(item.get("whatsapp_evidencia"))
+        confirmado = whatsapp_confirmado(
+            whatsapp, item.get("whatsapp_status"), evidencia
+        )
+        if confirmado:
+            whatsapp_validado += 1
+        site = SEM_SITE
+        diagnostico = DIAGNOSTICO_SEM_SITE
 
         celula = ws.cell(row=indice, column=1, value=empresa)
         celula.font = Font(color="000000", size=9.5)
@@ -275,7 +280,7 @@ def gerar_xlsx(registros, saida):
         celula.number_format = "@"
         celula.alignment = Alignment(horizontal="center", vertical="center")
         celula.border = BORDER
-        if whatsapp and evidencia:
+        if confirmado:
             celula.fill = GREEN_FILL
             celula.font = GREEN_FONT
         else:
@@ -286,56 +291,34 @@ def gerar_xlsx(registros, saida):
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
 
-        celula = ws.cell(row=indice, column=4, value=evidencia)
-        celula.font = Font(color="404040", size=8)
+        celula = ws.cell(row=indice, column=4, value=site)
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
+        celula.fill = RED_FILL
+        celula.font = Font(color="FFFFFF", bold=True, size=9)
 
-        sem_site_funcional = (not site) or bool(diagnostico)
-        celula = ws.cell(row=indice, column=5, value=site if site else "Sem site")
+        celula = ws.cell(row=indice, column=5, value=diagnostico)
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
-        if sem_site_funcional:
-            celula.fill = RED_FILL
-            celula.font = Font(
-                color="FFFFFF",
-                bold=True,
-                size=9,
-                underline="single" if site else None,
-            )
-            if site:
-                celula.hyperlink = "https://" + site
-        else:
-            celula.font = Font(color="0563C1", underline="single", size=9)
-            if site:
-                celula.hyperlink = "https://" + site
-
-        celula = ws.cell(row=indice, column=6, value=diagnostico)
-        celula.alignment = Alignment(vertical="center", wrap_text=True)
-        celula.border = BORDER
-        if sem_site_funcional:
-            celula.fill = RED_FILL
-            celula.font = RED_FONT
-        else:
-            celula.font = Font(color="000000", size=9.5)
+        celula.fill = RED_FILL
+        celula.font = RED_FONT
 
         linhas = max(
             estimar_linhas(empresa, WIDTHS[0], 9.5),
             estimar_linhas(localizacao, WIDTHS[2], 9),
-            estimar_linhas(evidencia, WIDTHS[3], 8),
-            estimar_linhas(site or "Sem site", WIDTHS[4], 9),
-            estimar_linhas(diagnostico, WIDTHS[5], 9.5),
+            estimar_linhas(site, WIDTHS[3], 9),
+            estimar_linhas(diagnostico, WIDTHS[4], 9.5),
         )
         ws.row_dimensions[indice].height = min(64, max(24, linhas * 12 + 4))
 
     ultima = len(registros) + 1
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = "A1:F%d" % ultima
+    ws.auto_filter.ref = "A1:E%d" % ultima
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-    criar_resumo(wb)
+    criar_resumo(wb, whatsapp_validado)
 
     saida.parent.mkdir(parents=True, exist_ok=True)
     wb.save(saida)
@@ -374,12 +357,15 @@ def formatar_csv(entrada, saida=None, abrir=True):
         "csv": str(entrada),
         "xlsx": str(saida),
         "leads": len(registros),
-        "sem_site": sum(1 for item in registros if not item.get("site")),
-        "sites_fora_do_ar": sum(
-            1 for item in registros if "fora do ar" in normalizar_chave(item.get("diagnostico"))
-        ),
+        "sem_site": len(registros),
         "whatsapp_validado": sum(
-            1 for item in registros if item.get("whatsapp") and item.get("whatsapp_evidencia")
+            1
+            for item in registros
+            if whatsapp_confirmado(
+                item.get("whatsapp"),
+                item.get("whatsapp_status"),
+                item.get("whatsapp_evidencia"),
+            )
         ),
     }
     print(json.dumps(resumo, ensure_ascii=False, indent=2))

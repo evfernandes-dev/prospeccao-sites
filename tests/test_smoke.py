@@ -14,6 +14,7 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 import check_site
+import check_whatsapp
 import csv_formatado
 import planilha
 import site_utils
@@ -120,10 +121,15 @@ class TestXLSX(unittest.TestCase):
             self.assertEqual(ws["A1"].fill.fgColor.rgb, "00000000")
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B3"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(ws["E2"].fill.fgColor.rgb, "00C00000")
-            self.assertEqual(ws["F3"].fill.fgColor.rgb, "00C00000")
+            self.assertEqual(ws["D2"].value, "SEM SITE")
+            self.assertEqual(ws["D2"].fill.fgColor.rgb, "00C00000")
+            self.assertEqual(ws["D3"].fill.fgColor.rgb, "00C00000")
+            self.assertEqual(ws["E3"].fill.fgColor.rgb, "00C00000")
+            self.assertEqual(ws.max_column, 5)
+            self.assertNotIn("Evidência", [ws.cell(row=1, column=c).value for c in range(1, 6)])
             self.assertGreaterEqual(ws.row_dimensions[2].height, 24)
             self.assertEqual(wb["Resumo"]["B3"].value, "=COUNTA(Leads!A:A)-1")
+            self.assertEqual(wb["Resumo"]["B4"].value, '=COUNTIF(Leads!D:D,"SEM SITE")')
 
     def test_resumo_conta_whatsapp_com_telefone_e_evidencia(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -164,10 +170,8 @@ class TestXLSX(unittest.TestCase):
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B3"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B4"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(
-                wb["Resumo"]["B6"].value,
-                '=COUNTIFS(Leads!B:B,"?*",Leads!D:D,"?*")-1',
-            )
+            self.assertEqual(wb["Resumo"]["B5"].value, 1)
+            self.assertEqual(wb["Resumo"]["B6"].value, "=IF(B3=0,0,B4/B3)")
 
     def test_formatar_csv_existente(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -185,7 +189,10 @@ class TestXLSX(unittest.TestCase):
 
             ws = load_workbook(saida)["Leads"]
             self.assertEqual(ws.max_row, 2)
+            self.assertEqual(ws.max_column, 5)
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
+            self.assertEqual(ws["D2"].value, "SEM SITE")
+            self.assertEqual(ws["E2"].value, "Sem site")
 
 
 class TestCheckSite(unittest.TestCase):
@@ -347,7 +354,7 @@ class TestCLI(unittest.TestCase):
                 sum(
                     1
                     for linha in range(2, 6)
-                    if ws.cell(row=linha, column=5).fill.fgColor.rgb == "00C00000"
+                    if ws.cell(row=linha, column=4).fill.fgColor.rgb == "00C00000"
                 ),
                 4,
             )
@@ -412,14 +419,202 @@ class TestSitesNaoProprios(unittest.TestCase):
             texto_csv = csv_saida.read_text(encoding="utf-8-sig")
             self.assertNotIn("instagram.com", texto_csv)
             linhas = list(csv.reader(io.StringIO(texto_csv), delimiter=";"))
+            self.assertEqual(linhas[1][3], "SEM SITE")
             self.assertEqual(linhas[1][4], "Sem site")
-            self.assertEqual(linhas[1][5], "Sem site")
 
             from openpyxl import load_workbook
 
             ws = load_workbook(xlsx_saida)["Leads"]
+            self.assertEqual(ws["D2"].value, "SEM SITE")
             self.assertEqual(ws["E2"].value, "Sem site")
-            self.assertEqual(ws["F2"].value, "Sem site")
+
+
+class TestRegraSomenteSemSite(unittest.TestCase):
+    def test_json_com_site_proprio_e_descartado(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "dados.json"
+            caminho.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Com Site",
+                            "whatsapp": "+55 81 90000-0000",
+                            "site": "https://clinicaexemplo.com.br",
+                        },
+                        {
+                            "empresa": "Sem Site",
+                            "whatsapp": "+55 81 90000-0001",
+                            "site": "https://instagram.com/perfil",
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            registros = planilha.carregar_registros(caminho)
+            self.assertEqual(len(registros), 1)
+            self.assertEqual(registros[0]["empresa"], "Sem Site")
+            self.assertEqual(registros[0]["site"], "")
+            self.assertEqual(registros[0]["diagnostico"], "Sem site")
+
+    def test_csv_com_site_proprio_e_descartado(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "entrada.csv"
+            caminho.write_text(
+                "Empresa;WhatsApp;Localização;Site;Diagnóstico\n"
+                "Com Site;+55 81 90000-0000;Recife;clinicaexemplo.com.br;Sem site\n"
+                "Sem Site;+55 81 90000-0001;Recife;SEM SITE;Sem site\n",
+                encoding="utf-8-sig",
+            )
+            registros = csv_formatado.ler_csv(caminho)
+            self.assertEqual(len(registros), 1)
+            self.assertEqual(registros[0]["empresa"], "Sem Site")
+            self.assertEqual(registros[0]["site"], "")
+
+    def test_csv_sempre_sem_site_e_sem_evidencia(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "saida.csv"
+            planilha.escrever_csv(
+                [
+                    {
+                        "empresa": "Teste",
+                        "whatsapp": "+55 81 90000-0000",
+                        "whatsapp_evidencia": "https://wa.me/5581900000000",
+                        "localizacao": "Recife",
+                        "site": "clinicaexemplo.com.br",
+                        "diagnostico": "Site sem HTTPS",
+                    }
+                ],
+                saida,
+            )
+            linhas = list(
+                csv.reader(io.StringIO(saida.read_text(encoding="utf-8-sig")), delimiter=";")
+            )
+            self.assertEqual(
+                linhas[0],
+                ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"],
+            )
+            self.assertEqual(linhas[1][3], "SEM SITE")
+            self.assertEqual(linhas[1][4], "Sem site")
+            self.assertNotIn("wa.me", saida.read_text(encoding="utf-8-sig"))
+
+
+class TestWhatsAppStatus(unittest.TestCase):
+    def test_status_whatsapp_fica_verde_sem_evidencia(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "teste.xlsx"
+            csv_formatado.gerar_xlsx(
+                [
+                    {
+                        "empresa": "Confirmado",
+                        "whatsapp": "+55 81 90000-0000",
+                        "whatsapp_status": "whatsapp",
+                        "whatsapp_evidencia": "",
+                        "localizacao": "Recife",
+                        "site": "",
+                        "diagnostico": "",
+                    }
+                ],
+                saida,
+            )
+            from openpyxl import load_workbook
+
+            wb = load_workbook(saida)
+            self.assertEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
+            self.assertEqual(wb["Resumo"]["B5"].value, 1)
+
+    def test_status_nao_whatsapp_nao_fica_verde_mesmo_com_evidencia(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "teste.xlsx"
+            csv_formatado.gerar_xlsx(
+                [
+                    {
+                        "empresa": "Nao WhatsApp",
+                        "whatsapp": "+55 81 90000-0000",
+                        "whatsapp_status": "nao_whatsapp",
+                        "whatsapp_evidencia": "https://wa.me/5581900000000",
+                        "localizacao": "Recife",
+                        "site": "",
+                        "diagnostico": "",
+                    }
+                ],
+                saida,
+            )
+            from openpyxl import load_workbook
+
+            wb = load_workbook(saida)
+            self.assertNotEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
+            self.assertEqual(wb["Resumo"]["B5"].value, 0)
+
+    def test_status_nao_verificado_usa_evidencia_publica(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "teste.xlsx"
+            csv_formatado.gerar_xlsx(
+                [
+                    {
+                        "empresa": "Evidencia",
+                        "whatsapp": "+55 81 90000-0000",
+                        "whatsapp_status": "nao_verificado",
+                        "whatsapp_evidencia": "https://wa.me/5581900000000",
+                        "localizacao": "Recife",
+                        "site": "",
+                        "diagnostico": "",
+                    }
+                ],
+                saida,
+            )
+            from openpyxl import load_workbook
+
+            wb = load_workbook(saida)
+            self.assertEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
+            self.assertEqual(wb["Resumo"]["B5"].value, 1)
+
+    def test_csv_com_coluna_status_whatsapp(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "entrada.csv"
+            caminho.write_text(
+                "Empresa;WhatsApp;Localização;Site;Diagnóstico;Status WhatsApp\n"
+                "Confirmado;+55 81 90000-0000;Recife;SEM SITE;Sem site;whatsapp\n",
+                encoding="utf-8-sig",
+            )
+            registros = csv_formatado.ler_csv(caminho)
+            self.assertEqual(registros[0]["whatsapp_status"], "whatsapp")
+
+
+class TestCheckWhatsApp(unittest.TestCase):
+    def test_interpreta_campos_comuns(self):
+        self.assertTrue(check_whatsapp.interpretar_resposta({"exists": True}))
+        self.assertFalse(check_whatsapp.interpretar_resposta({"numberExists": False}))
+        self.assertTrue(
+            check_whatsapp.interpretar_resposta({"data": {"is_valid": True}})
+        )
+        self.assertIsNone(check_whatsapp.interpretar_resposta({"foo": "bar"}))
+
+    def test_campo_especifico_da_api(self):
+        self.assertFalse(
+            check_whatsapp.interpretar_resposta({"status": "invalid"}, campo="status")
+        )
+        self.assertTrue(
+            check_whatsapp.interpretar_resposta({"status": "valid"}, campo="status")
+        )
+
+    def test_sem_api_fica_nao_verificado(self):
+        resultado = check_whatsapp.verificar("+55 81 90000-0000", url="")
+        self.assertFalse(resultado["verificado"])
+        self.assertIsNone(resultado["whatsapp"])
+        self.assertEqual(resultado["status"], "nao_verificado")
+        self.assertEqual(resultado["fonte"], "nao_configurado")
+
+    def test_montar_url(self):
+        self.assertEqual(
+            check_whatsapp.montar_url(
+                "https://api.teste/check?phone={phone}", "5581900000000"
+            ),
+            "https://api.teste/check?phone=5581900000000",
+        )
+        self.assertEqual(
+            check_whatsapp.montar_url("https://api.teste/check", "5581900000000"),
+            "https://api.teste/check?phone=5581900000000",
+        )
 
 
 IP_PUBLICO = [(2, 1, 6, "", ("93.184.216.34", 0))]

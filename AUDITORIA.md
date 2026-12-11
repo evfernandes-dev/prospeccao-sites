@@ -1,22 +1,26 @@
 ﻿# Auditoria da skill prospeccao-sites
 
 Data: 10/12/2026
-Versão: 2.1.2
+Versão: 2.2.0
 Auditoria externa (Claude, v2.1.0): **6,5/10**
 Autoavaliação anterior: 8,4/10 — a externa é a referência; após os P0, precisa
 de nova auditoria.
 
 ## O que faz
 
-- Pesquisa empresas por segmento e local.
+- Pesquisa empresas por segmento e local, **somente sem site próprio**.
+- Confere o campo Site no Google Maps/Playwright e na busca web; descarta quem
+  tem domínio próprio.
 - Gera CSV + XLSX compacto e colorido, com abertura no aplicativo padrão.
+- Saída com 5 colunas: Empresa, WhatsApp, Localização, Site e Diagnóstico.
+- Site sempre `SEM SITE`; Diagnóstico sempre `Sem site`; sem coluna Evidência.
+- Valida WhatsApp com API configurável (`check_whatsapp.py`) ou evidência
+  pública; a evidência fica interna.
 - Funciona com CSV novo, existente e incremento em cópia.
-- Valida WhatsApp somente com evidência pública.
-- Usa Google Maps como descoberta opcional via Playwright MCP.
-- Diagnostica site com `check_site.py` (status, HTTPS, SSL e viewport).
 
 ## O que não faz
 
+- Não inclui empresa com site próprio, mesmo site ruim ou fora do ar.
 - Não confirma oficialmente se um número tem WhatsApp.
 - Não cria o site do lead; apenas prospecta.
 - Não envia mensagem, não liga e não faz login.
@@ -70,9 +74,21 @@ de nova auditoria.
 - Limite conhecido: DNS rebinding não está coberto; a auditoria profunda
   registra isso.
 
+## Mudança de regra na 2.2.0
+
+- A skill passou a aceitar **somente negócios sem site próprio**. Qualquer
+  domínio próprio exclui o lead, mesmo que o site esteja fora do ar.
+- Google Maps/Playwright é a verificação prioritária do campo Site; sem
+  navegador, a busca web/fetch confirma a ausência de domínio.
+- A coluna Evidência saiu do CSV/XLSX. A evidência de WhatsApp ficou interna,
+  usada apenas para validar e pintar a célula de verde.
+- Site sempre `SEM SITE` e Diagnóstico `Sem site`, em vermelho no XLSX.
+- Scripts descartam registros/linhas com site próprio.
+- README, SKILL, referência do Maps, exemplos e evals atualizados.
+
 ## Testes atuais
 
-- 25 testes de fumaça; todos passam.
+- 36 testes de fumaça; todos passam.
 - CI no GitHub Actions: Python 3.9, 3.12 e 3.13.
 - `python -m unittest discover -s tests -v`.
 
