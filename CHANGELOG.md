@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.3.0
+
+- Adiciona validação real de WhatsApp via API configurável em
+  `WHATSAPP_CHECK_API_URL` (`scripts/check_whatsapp.py`), com suporte a token e
+  chave de API.
+- Novo campo `whatsapp_status`: `whatsapp`, `nao_whatsapp` ou
+  `nao_verificado`.
+- XLSX fica verde só quando a validação confirma WhatsApp ou há evidência
+  pública; `nao_whatsapp` e `nao_verificado` ficam sem cor.
+- Evidência antiga não pinta de verde quando a validação diz que o número não
+  está no WhatsApp.
+- `wa.me` não é tratado como validação automática: ele abre para qualquer
+  número. Sem API/evidência, o status fica `nao_verificado`.
+- README e SKILL documentam a configuração da API e a limitação.
+- Testes passam de 28 para 36.
+
+## 2.2.0
+
+- **Mudança de regra:** a skill agora prospecta somente negócios **sem site
+  próprio**. Leads com site (mesmo ruim ou fora do ar) são descartados.
+- Google Maps/Playwright passa a ser a verificação prioritária do campo Site;
+  sem navegador, busca web/fetch confirmam a ausência de domínio próprio.
+- CSV e XLSX passam a ter 5 colunas: Empresa, WhatsApp, Localização, Site e
+  Diagnóstico. A coluna Evidência foi removida da saída.
+- Site sai sempre como `SEM SITE` e Diagnóstico como `Sem site`, em vermelho
+  forte no XLSX.
+- WhatsApp continua verde apenas com evidência pública; a evidência fica
+  interna e serve só para validação/cor.
+- Resumo atualizado: total, leads sem site, WhatsApp validado e % sem site.
+- Scripts descartam automaticamente registros/linhas com site próprio.
+- README, SKILL, referência do Google Maps, exemplos e evals atualizados.
+- Testes passam de 25 para 28.
+
 ## 2.1.2
 
 - Corrige CSV e XLSX divergirem para redes sociais: a regra de domínio agora

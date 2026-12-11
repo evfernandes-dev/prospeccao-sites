@@ -1,15 +1,16 @@
-# Google Maps como fonte de descoberta
+# Google Maps para encontrar negócios sem site
 
 Use o Google Maps quando o agente tiver **Playwright MCP** ou outro navegador.
-Ele serve para descobrir empresas e ler nome, endereço, telefone e site. O
-Maps não substitui a verificação no site da empresa e não prova que um número
-tem WhatsApp.
+Ele serve para descobrir negócios e, principalmente, para conferir o campo
+**Site** da ficha. A regra da skill é aceitar **somente negócios sem site
+próprio**.
 
 ## Quando usar
 
 - Para montar a lista inicial de empresas de um segmento e uma praça.
 - Para confirmar endereço e telefone publicado.
-- Para descobrir o site divulgado na ficha do lugar.
+- Para verificar se a ficha aponta para um site próprio ou apenas para rede
+  social/agregador.
 - Para complementar a busca web, não para substituir.
 
 ## Busca
@@ -52,53 +53,51 @@ Se aparecer o banner de cookies, aceite apenas o banner. Não faça login.
    browser_navigate("https://www.google.com/maps/place/...")
    ```
 
-4. Extraia os dados da ficha:
+4. Leia o campo **Site** da ficha:
 
    ```text
-   browser_find("Telefone|Website|Endereço")
+   browser_find("Site|Website|Telefone|Endereço")
    ```
 
    O snapshot mostra algo como:
 
    ```text
-   Website: instagram.com
+   Site: instagram.com/perfil
    Telefone: (81) 3019-1365
    Endereço: R. Cap. Lima, 82
    ```
 
-5. Registre:
+5. Decida:
+
+   - Site com domínio próprio (`empresa.com.br`) → **descarte o lead**.
+   - Instagram, Facebook, Linktree, iFood, Doctoralia, TikTok, YouTube,
+     LinkedIn ou `wa.me` → **não é site próprio**; candidato.
+   - Sem campo Site → candidato, mas confirme na busca web.
+
+6. Registre apenas se não houver site próprio:
 
    - **empresa**: nome do lugar.
    - **localizacao**: endereço curto; confirme que é da cidade/praça pedida.
    - **whatsapp**: telefone publicado (com DDD).
-   - **site**: site próprio. Se a ficha mostrar Instagram, Facebook, Linktree,
-     iFood ou Doctoralia, isso é rede social/agregador, não site próprio.
+   - **site**: deixe vazio; o script grava `SEM SITE`.
    - **whatsapp_evidencia**: só preencha com `wa.me`, `api.whatsapp.com` ou
-     texto/botão que diga explicitamente que o número é WhatsApp.
+     texto/botão que diga explicitamente que o número é WhatsApp. O telefone do
+     Maps não vale como evidência.
 
-6. Abra o site próprio e diagnostique:
-
-   ```text
-   browser_navigate("https://site-da-empresa.com.br")
-   browser_evaluate("() => ({https: location.protocol === 'https:', viewport: !!document.querySelector('meta[name=\"viewport\"]')})")
-   ```
-
-   - Não abriu: `Site fora do ar`.
-   - `https` falso: `Site sem HTTPS`.
-   - `viewport` falso: `não responsivo`.
-   - Combine no máximo dois problemas: `Site sem HTTPS; não responsivo`.
-
-7. Se a ficha não tiver site próprio, procure na busca web:
+7. Confirme a ausência de site na busca web:
 
    ```text
    "{empresa}" {cidade} site
-   "{empresa}" {cidade} WhatsApp
+   "{empresa}" {cidade} site próprio
    ```
 
-   Sem site próprio: deixe `site` vazio; a skill grava `Sem site`.
+   Se aparecer qualquer domínio próprio, descarte. Se aparecerem apenas redes
+   sociais, agregadores e diretórios, o lead qualifica.
 
 ## Regras
 
+- **Só inclua negócio sem site próprio.** Site ruim, antigo ou fora do ar
+  continua sendo site: descarte.
 - O telefone do Maps **não** é evidência de WhatsApp.
 - Não faça login, não burle CAPTCHA e não tente contornar bloqueios.
 - Se o Maps pedir login, mostrar CAPTCHA ou bloquear, pare essa fonte e siga
@@ -119,4 +118,4 @@ Se aparecer o banner de cookies, aceite apenas o banner. Não faça login.
 - Cidades com muitos resultados usam rolagem; leia o painel de resultados e
   pare quando atingir a quantidade pedida.
 - O Maps não confirma WhatsApp. A validação continua dependendo de evidência
-  pública no site, no perfil ou em um link `wa.me`.
+  pública no perfil ou em um link `wa.me`.

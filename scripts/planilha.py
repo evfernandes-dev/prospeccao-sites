@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera e atualiza CSV de prospeccao e XLSX colorido.
+"""Gera e atualiza CSV de prospeccao somente de empresas sem site e XLSX colorido.
 
 Uso:
     python planilha.py csv saida.csv dados.json [--xlsx saida.xlsx] [--nao-abrir]
@@ -7,6 +7,10 @@ Uso:
     python planilha.py csv-adicionar entrada.csv dados.json [--saida copia.csv] [--xlsx copia.xlsx] [--nao-abrir]
 
 Regras:
+- A skill aceita somente leads sem site proprio; quem tem site e descartado.
+- O Site sai sempre como "SEM SITE" e o Diagnostico como "Sem site".
+- A evidencia de WhatsApp fica interna: vale para validar e pintar de verde,
+  mas nao vira coluna no CSV/XLSX.
 - O CSV e o arquivo de dados, sem cor.
 - O XLSX e a versao visual, aberta no Excel por padrao.
 - O arquivo de entrada nunca e alterado no incremento.
@@ -20,9 +24,15 @@ import sys
 import unicodedata
 from pathlib import Path
 
-from site_utils import extrair_dominio
+from site_utils import (
+    DIAGNOSTICO_SEM_SITE,
+    SEM_SITE,
+    extrair_dominio,
+    normalizar_status_whatsapp,
+    whatsapp_confirmado,
+)
 
-CSV_HEADERS = ["Empresa", "WhatsApp", "Localização", "Evidência", "Site", "Diagnóstico"]
+CSV_HEADERS = ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"]
 
 
 def normalizar_chave(texto):
@@ -66,6 +76,18 @@ def apenas_digitos(valor):
     return re.sub(r"\D", "", valor or "")
 
 
+def whatsapp_validado(registros):
+    return sum(
+        1
+        for registro in registros
+        if whatsapp_confirmado(
+            registro.get("whatsapp"),
+            registro.get("whatsapp_status"),
+            registro.get("whatsapp_evidencia"),
+        )
+    )
+
+
 
 
 def copia_disponivel(saida):
@@ -79,7 +101,7 @@ def copia_disponivel(saida):
         contador += 1
 
 
-def carregar_registros(caminho):
+def _carregar_registros(caminho):
     caminho = Path(caminho)
     if not caminho.is_file():
         raise SystemExit("Arquivo de dados nao encontrado: %s" % caminho)
@@ -91,12 +113,14 @@ def carregar_registros(caminho):
     campos = {
         "empresa",
         "whatsapp",
+        "whatsapp_status",
         "whatsapp_evidencia",
         "site",
         "diagnostico",
         "localizacao",
     }
     registros = []
+    descartados = 0
     for item in dados:
         if not isinstance(item, dict):
             continue
@@ -111,6 +135,15 @@ def carregar_registros(caminho):
                 chave = "diagnostico"
             elif chave in {"evidencia", "evidencia whatsapp", "whatsapp evidencia"}:
                 chave = "whatsapp_evidencia"
+            elif chave in {
+                "whatsapp status",
+                "status whatsapp",
+                "status do whatsapp",
+                "validacao whatsapp",
+                "whatsapp validado",
+                "status",
+            }:
+                chave = "whatsapp_status"
             elif chave in {"whatsapp", "telefone", "celular", "telefone whatsapp"}:
                 chave = "whatsapp"
             elif chave in {"localizacao", "local", "endereco"}:
@@ -120,19 +153,32 @@ def carregar_registros(caminho):
         empresa = texto_seguro(normalizado.get("empresa"))
         if not empresa:
             continue
+        if extrair_dominio(normalizado.get("site")):
+            descartados += 1
+            continue
         registros.append(
             {
                 "empresa": empresa,
                 "whatsapp": texto_seguro(normalizado.get("whatsapp")),
+                "whatsapp_status": normalizar_status_whatsapp(
+                    normalizado.get("whatsapp_status")
+                ),
                 "whatsapp_evidencia": limpar(normalizado.get("whatsapp_evidencia")),
-                "site": extrair_dominio(normalizado.get("site")),
-                "diagnostico": texto_seguro(normalizado.get("diagnostico")),
+                "site": "",
+                "diagnostico": DIAGNOSTICO_SEM_SITE,
                 "localizacao": texto_seguro(normalizado.get("localizacao")),
             }
         )
     if not registros:
-        raise SystemExit("Nenhuma empresa valida encontrada no JSON.")
-    return registros
+        raise SystemExit(
+            "Nenhuma empresa sem site encontrada no JSON. "
+            "A skill aceita somente leads sem site proprio."
+        )
+    return registros, descartados
+
+
+def carregar_registros(caminho):
+    return _carregar_registros(caminho)[0]
 
 
 def escrever_csv(registros, caminho):
@@ -142,16 +188,13 @@ def escrever_csv(registros, caminho):
         escritor = csv.writer(arquivo, delimiter=";")
         escritor.writerow(CSV_HEADERS)
         for registro in registros:
-            site = registro["site"] or "Sem site"
-            diagnostico = registro["diagnostico"] or ("Sem site" if not registro["site"] else "")
             escritor.writerow(
                 [
                     proteger_csv(registro["empresa"]),
                     proteger_csv(registro["whatsapp"]),
                     proteger_csv(registro["localizacao"]),
-                    proteger_csv(registro["whatsapp_evidencia"]),
-                    proteger_csv(site),
-                    proteger_csv(diagnostico),
+                    proteger_csv(SEM_SITE),
+                    proteger_csv(DIAGNOSTICO_SEM_SITE),
                 ]
             )
 
@@ -178,7 +221,7 @@ def comando_csv(args):
     if xlsx.exists():
         raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
 
-    registros = carregar_registros(args.dados)
+    registros, descartados = _carregar_registros(args.dados)
     escrever_csv(registros, saida)
     gerar_xlsx(registros, xlsx)
     if not args.nao_abrir:
@@ -189,6 +232,9 @@ def comando_csv(args):
                 "csv": str(saida),
                 "xlsx": str(xlsx),
                 "leads": len(registros),
+                "sem_site": len(registros),
+                "whatsapp_validado": whatsapp_validado(registros),
+                "descartados_com_site": descartados,
             },
             ensure_ascii=False,
             indent=2,
@@ -232,35 +278,26 @@ def comando_csv_adicionar(args):
         raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
 
     existentes = ler_csv(entrada)
-    novos = carregar_registros(args.dados)
+    novos, descartados = _carregar_registros(args.dados)
     chaves_telefone = set()
-    chaves_site = set()
     for registro in existentes:
         nome = normalizar_chave(registro["empresa"])
         telefone = apenas_digitos(registro["whatsapp"])
-        site = registro["site"]
         if telefone:
             chaves_telefone.add((nome, telefone))
-        if site:
-            chaves_site.add((nome, site))
 
     adicionadas = 0
     ignoradas = 0
     for registro in novos:
         nome = normalizar_chave(registro["empresa"])
         telefone = apenas_digitos(registro["whatsapp"])
-        site = registro["site"]
-        duplicado = (bool(telefone) and (nome, telefone) in chaves_telefone) or (
-            bool(site) and (nome, site) in chaves_site
-        )
+        duplicado = bool(telefone) and (nome, telefone) in chaves_telefone
         if duplicado:
             ignoradas += 1
             continue
         existentes.append(registro)
         if telefone:
             chaves_telefone.add((nome, telefone))
-        if site:
-            chaves_site.add((nome, site))
         adicionadas += 1
 
     escrever_csv(existentes, saida)
@@ -274,7 +311,10 @@ def comando_csv_adicionar(args):
                 "xlsx": str(xlsx),
                 "adicionadas": adicionadas,
                 "ignoradas_duplicadas": ignoradas,
+                "descartados_com_site": descartados,
                 "total_no_csv": len(existentes),
+                "sem_site": len(existentes),
+                "whatsapp_validado": whatsapp_validado(existentes),
             },
             ensure_ascii=False,
             indent=2,
