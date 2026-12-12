@@ -168,7 +168,28 @@ def copia_disponivel(saida):
         contador += 1
 
 
-def _carregar_registros(caminho):
+def montar_registro(normalizado):
+    """Transforma os campos crus em um lead classificado."""
+    presenca = classificar_presenca(normalizado.get("site"))
+    diagnostico = limpar(normalizado.get("diagnostico"))
+    return {
+        "empresa": texto_seguro(normalizado.get("empresa")),
+        "whatsapp": texto_seguro(normalizado.get("whatsapp")),
+        "whatsapp_status": normalizar_status_whatsapp(
+            normalizado.get("whatsapp_status")
+        ),
+        "whatsapp_evidencia": limpar(normalizado.get("whatsapp_evidencia")),
+        "localizacao": texto_seguro(normalizado.get("localizacao")),
+        "site": presenca.dominio,
+        "presenca": presenca.categoria,
+        "rotulo": presenca.rotulo,
+        "detalhe": texto_seguro(detalhe_do_lead(presenca, diagnostico)),
+        "oportunidade": oportunidade_do_lead(presenca, diagnostico),
+        "diagnostico": diagnostico,
+    }
+
+
+def _carregar_registros(caminho, somente_sem_site=False):
     caminho = Path(caminho)
     if not caminho.is_file():
         raise SystemExit("Arquivo de dados nao encontrado: %s" % caminho)
@@ -217,35 +238,23 @@ def _carregar_registros(caminho):
                 chave = "localizacao"
             if chave in campos:
                 normalizado[chave] = limpar(valor)
-        empresa = texto_seguro(normalizado.get("empresa"))
-        if not empresa:
+        if not limpar(normalizado.get("empresa")):
             continue
-        if extrair_dominio(normalizado.get("site")):
+        registro = montar_registro(normalizado)
+        if somente_sem_site and registro["presenca"] not in CATEGORIAS_SEM_SITE:
             descartados += 1
             continue
-        registros.append(
-            {
-                "empresa": empresa,
-                "whatsapp": texto_seguro(normalizado.get("whatsapp")),
-                "whatsapp_status": normalizar_status_whatsapp(
-                    normalizado.get("whatsapp_status")
-                ),
-                "whatsapp_evidencia": limpar(normalizado.get("whatsapp_evidencia")),
-                "site": "",
-                "diagnostico": DIAGNOSTICO_SEM_SITE,
-                "localizacao": texto_seguro(normalizado.get("localizacao")),
-            }
-        )
+        registros.append(registro)
     if not registros:
         raise SystemExit(
-            "Nenhuma empresa sem site encontrada no JSON. "
-            "A skill aceita somente leads sem site proprio."
+            "Nenhuma empresa aproveitavel no JSON. Confira o campo empresa"
+            + (" e o filtro --somente-sem-site." if somente_sem_site else ".")
         )
     return registros, descartados
 
 
-def carregar_registros(caminho):
-    return _carregar_registros(caminho)[0]
+def carregar_registros(caminho, somente_sem_site=False):
+    return _carregar_registros(caminho, somente_sem_site)[0]
 
 
 def escrever_csv(registros, caminho):
