@@ -28,7 +28,7 @@ import urllib.request
 
 
 USER_AGENT = (
-    "Mozilla/5.0 (compatible; prospeccao-sites/2.1; "
+    "Mozilla/5.0 (compatible; prospeccao-sites/2.4; "
     "+https://github.com/evfernandes-dev/prospeccao-sites)"
 )
 LIMITE_BYTES = 200_000
