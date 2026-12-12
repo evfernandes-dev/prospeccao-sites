@@ -326,4 +326,22 @@ def whatsapp_confirmado(whatsapp, status="", evidencia=""):
         return True
     if status == "nao_whatsapp":
         return False
-    return bool(limpar(evidencia))
+    return evidencia_whatsapp_valida(evidencia)
+
+
+def proteger_csv(valor):
+    """Neutraliza fórmula no começo da célula, mantendo telefone com "+"."""
+    texto = limpar(valor)
+    if not texto:
+        return ""
+    primeiro = texto[0]
+    if primeiro in ("=", "@", "\t", "\r", "\n"):
+        return "'" + texto
+    if primeiro == "+":
+        digitos = sum(1 for caractere in texto if caractere.isdigit())
+        if texto.count("+") == 1 and digitos >= 8 and re.fullmatch(r"\+\d[\d\s()./-]*", texto):
+            return texto
+        return "'" + texto
+    if primeiro == "-":
+        return "'" + texto
+    return texto
