@@ -298,20 +298,26 @@ def comando_csv(args):
     if xlsx.exists():
         raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
 
-    registros, descartados = _carregar_registros(args.dados)
+    brutos, descartados = _carregar_registros(args.dados, args.somente_sem_site)
+    registros, _, ignoradas = deduplicar(brutos)
     escrever_csv(registros, saida)
     gerar_xlsx(registros, xlsx)
     if not args.nao_abrir:
         abrir_arquivo(xlsx)
+    contagem = contar_oportunidades(registros)
     print(
         json.dumps(
             {
                 "csv": str(saida),
                 "xlsx": str(xlsx),
                 "leads": len(registros),
-                "sem_site": len(registros),
+                "quentes": contagem["quente"],
+                "mornos": contagem["morno"],
+                "frios": contagem["frio"],
+                "presencas": contar_presencas(registros),
                 "whatsapp_validado": whatsapp_validado(registros),
-                "descartados_com_site": descartados,
+                "ignoradas_duplicadas": ignoradas,
+                "descartados_pelo_filtro": descartados,
             },
             ensure_ascii=False,
             indent=2,
@@ -326,7 +332,12 @@ def comando_formatar(args):
         raise SystemExit("Arquivo nao encontrado: %s" % entrada)
     if entrada.suffix.lower() != ".csv":
         raise SystemExit("A entrada precisa ser um arquivo .csv")
-    formatar_csv(entrada, args.saida or None, abrir=not args.nao_abrir)
+    formatar_csv(
+        entrada,
+        args.saida or None,
+        abrir=not args.nao_abrir,
+        somente_sem_site=args.somente_sem_site,
+    )
 
 
 def comando_csv_adicionar(args):
@@ -354,33 +365,15 @@ def comando_csv_adicionar(args):
     if xlsx.exists():
         raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % xlsx)
 
-    existentes = ler_csv(entrada)
-    novos, descartados = _carregar_registros(args.dados)
-    chaves_telefone = set()
-    for registro in existentes:
-        nome = normalizar_chave(registro["empresa"])
-        telefone = apenas_digitos(registro["whatsapp"])
-        if telefone:
-            chaves_telefone.add((nome, telefone))
-
-    adicionadas = 0
-    ignoradas = 0
-    for registro in novos:
-        nome = normalizar_chave(registro["empresa"])
-        telefone = apenas_digitos(registro["whatsapp"])
-        duplicado = bool(telefone) and (nome, telefone) in chaves_telefone
-        if duplicado:
-            ignoradas += 1
-            continue
-        existentes.append(registro)
-        if telefone:
-            chaves_telefone.add((nome, telefone))
-        adicionadas += 1
+    existentes = ler_csv(entrada, somente_sem_site=args.somente_sem_site)
+    novos, descartados = _carregar_registros(args.dados, args.somente_sem_site)
+    existentes, adicionadas, ignoradas = deduplicar(novos, existentes)
 
     escrever_csv(existentes, saida)
     gerar_xlsx(existentes, xlsx)
     if not args.nao_abrir:
         abrir_arquivo(xlsx)
+    contagem = contar_oportunidades(existentes)
     print(
         json.dumps(
             {
@@ -388,9 +381,12 @@ def comando_csv_adicionar(args):
                 "xlsx": str(xlsx),
                 "adicionadas": adicionadas,
                 "ignoradas_duplicadas": ignoradas,
-                "descartados_com_site": descartados,
+                "descartados_pelo_filtro": descartados,
                 "total_no_csv": len(existentes),
-                "sem_site": len(existentes),
+                "quentes": contagem["quente"],
+                "mornos": contagem["morno"],
+                "frios": contagem["frio"],
+                "presencas": contar_presencas(existentes),
                 "whatsapp_validado": whatsapp_validado(existentes),
             },
             ensure_ascii=False,
