@@ -1,38 +1,63 @@
 ---
 name: prospeccao-sites
-description: Prospecta somente empresas, clínicas, comércios e lojas SEM site próprio em uma cidade, estado, vários estados ou no Brasil inteiro e gera CSV + XLSX compacto e colorido, com WhatsApp validado por evidência pública, localização e Site sempre "SEM SITE". Use quando o usuário pedir para "prospectar empresas sem site", "encontrar padarias/academias/clínicas/lojas sem site em ...", "gerar planilha de leads sem site", "prospecção de sites", "adicionar empresas à planilha" ou "leads sem site".
+description: Prospecta empresas, clínicas, comércios e lojas em uma cidade, estado, vários estados ou no Brasil inteiro, classifica a presença digital de cada uma (sem site, só rede social, só agregador, só link na bio, só WhatsApp, só perfil Google, site em construtor grátis ou site próprio) e gera CSV + XLSX compacto e colorido com WhatsApp validado, localização e oportunidade (quente, morno, frio). Use `--somente-sem-site` para a lista clássica de leads sem site. Use quando o usuário pedir para "prospectar empresas sem site", "encontrar padarias/academias/clínicas/lojas sem site em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha", "leads sem site" ou "quem tem site ruim".
 license: MIT
 compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch, Playwright MCP ou navegador). Google Maps é a fonte prioritária para conferir o campo Site.
 metadata:
-  version: 2.3.0
+  version: 2.5.0
   author: evfernandes-dev
 ---
 
-# Prospecção de Sites (somente sem site)
+# Prospecção de Sites (presença digital classificada)
 
-Prospecta **somente negócios que não têm site próprio** — clínicas, empresas,
-comércios, lojas e outros segmentos. Entrega um CSV simples + um XLSX compacto
-e colorido, pronto para vender sites: **Empresa, WhatsApp, Localização, Site
-(`SEM SITE`) e Diagnóstico (`Sem site`)**. Responda no idioma do usuário.
+Prospecta negócios — clínicas, empresas, comércios, lojas e outros segmentos —
+e **classifica o que cada um tem na porta de entrada**. Entrega um CSV simples
++ um XLSX compacto e colorido, pronto para vender sites: **Empresa, WhatsApp,
+Localização, Presença, Detalhe e Oportunidade**. Responda no idioma do usuário.
 
-> **Regra de ouro:** clinica, empresa, comércio ou loja **SEM SITE, sempre**.
-> Se tiver site próprio, não entra. WhatsApp só fica verde se for confirmado
-> como WhatsApp (API ou evidência pública).
+> **Regra de ouro:** o lead entra com a categoria que ele tem, nunca com um
+> rótulo chutado. Classificar é afirmação sobre o que você **achou**; "não tem
+> site" é afirmação sobre o que você **não achou** e exige confirmação. WhatsApp
+> só fica verde se for confirmado como WhatsApp (API ou evidência pública).
+
+## As oito categorias
+
+A categoria sai do domínio, por regra de código em `scripts/site_utils.py`.
+Você informa o que achou no campo `site`; o script classifica.
+
+| Categoria | O que é | Oportunidade |
+| --- | --- | --- |
+| `sem_presenca` | só telefone e ficha do Maps | quente |
+| `rede_social` | Instagram, Facebook, TikTok, YouTube, LinkedIn, Telegram | quente |
+| `agregador` | iFood, Doctoralia, Goomer, aiqfome, Rappi, Booksy, Zenklub | quente |
+| `link_na_bio` | Linktree, bio.link, Beacons, encurtador | quente |
+| `contato_whatsapp` | só `wa.me`, `wa.link`, `api.whatsapp.com` | quente |
+| `perfil_google` | `g.page`, `negocio.site`, Google Sites | quente |
+| `construtor_gratis` | subdomínio de Wix, Blogspot, WordPress.com, Webnode | morno |
+| `site_proprio` | domínio próprio | frio, ou morno com defeito |
+
+**Quente** = não tem site próprio, dá para vender um. **Morno** = tem página
+fraca ou site com defeito, dá para vender refação. **Frio** = site próprio
+saudável.
 
 ## Regra principal (obrigatória)
 
-- **A lista só pode conter negócios sem site próprio.** Se o negócio tiver site
-  próprio, mesmo ruim, antigo ou fora do ar, descarte. Não existe exceção.
-- **Instagram, Facebook, Linktree, iFood, Doctoralia, TikTok, YouTube, LinkedIn,
-  `wa.me` e afins não contam como site próprio.** Negócio só com rede
-  social/agregador qualifica como "sem site".
-- **Confirme a ausência de site antes de aceitar o lead.** Use Google Maps via
-  Playwright MCP/navegador (campo "Site" da ficha) ou, sem navegador, busca
-  web/fetch para procurar domínio próprio. Na dúvida, descarte.
-- **O campo Site sai sempre `SEM SITE`** no CSV e no XLSX. No XLSX, a célula
-  fica vermelha.
+- **Classifique, não chute.** Informe no campo `site` o que você realmente
+  achou: o domínio, o perfil, o link do agregador, ou vazio quando não achou
+  nada. O script decide a categoria, o detalhe e a oportunidade.
+- **`sem_presenca` é a única categoria que exige confirmação ativa.** É uma
+  afirmação negativa: nenhuma fonte prova que não existe site. Confirme no
+  Google Maps (campo "Site" da ficha) **e** na busca web antes de deixar o
+  campo `site` vazio. Na dúvida, diga o que achou em vez de deixar vazio.
+- **Para a lista clássica de leads sem site, use `--somente-sem-site`.** O
+  filtro mantém só as seis categorias quentes.
+- **Erro de categoria não apaga o lead.** Diferente das versões 2.2 a 2.4, um
+  agregador desconhecido não descarta mais a empresa: ela entra com a categoria
+  errada, e você corrige a lista em `FAMILIAS`.
 - **Não existe coluna Evidência na saída.** A evidência pública de WhatsApp
-  (`wa.me`, `api.whatsapp.com`, botão ou texto explícito) fica interna.
+  (`wa.me`, `api.whatsapp.com`, botão ou texto explícito) fica interna. Ela só
+  conta se citar um link de WhatsApp ou a palavra WhatsApp; texto genérico como
+  "achei no Instagram" não vale e não pinta a célula de verde.
 - **WhatsApp fica verde só quando a validação confirma que o número está no
   WhatsApp** (`whatsapp_status: whatsapp`) ou quando existe evidência pública.
   Se a validação disser que não está, fica normal. Sem confirmação, fica normal.
@@ -68,7 +93,7 @@ estiver faltando.
 - Brasil inteiro: pesquise **estado a estado**, de 20 em 20 por estado.
 - Vários estados: um estado por vez, respeitando o limite por estado.
 
-### 2. Pesquisar e filtrar somente sem site
+### 2. Pesquisar e classificar
 
 Para cada praça, rode buscas variadas e abra as páginas reais:
 
@@ -76,25 +101,21 @@ Para cada praça, rode buscas variadas e abra as páginas reais:
 - `{segmento} {cidade} Instagram`, `{segmento} {cidade} WhatsApp`
 - `"endereço" {segmento} {cidade}`, `"{empresa}" {cidade} site`
 
-**Filtro obrigatório, empresa por empresa:**
+**Levantamento obrigatório, empresa por empresa:**
 
 1. Com Playwright MCP ou navegador, abra
    `https://www.google.com/maps/search/{segmento}+{cidade}` e a ficha do lugar.
-   Leia o campo **Site**:
-   - Site com domínio próprio → **descarte**.
-   - Instagram, Facebook, Linktree, iFood, Doctoralia, TikTok, YouTube, LinkedIn
-     ou `wa.me` → não é site próprio; candidato.
-   - Sem campo Site → candidato, mas confirme na busca web.
+   Leia o campo **Site** e anote **exatamente o que está lá** — domínio,
+   perfil, link de agregador ou nada.
 2. Sem navegador, pesquise `"{empresa}" {cidade} site` e
-   `"{empresa}" site próprio`. Se aparecer domínio próprio → descarte. Só
-   redes sociais/agregadores → candidato.
-3. Abra o perfil/página pública do candidato (Instagram, Facebook, Doctoralia ou
-   diretório) e confirme nome, endereço na cidade e telefone. Colha a evidência
-   de WhatsApp se existir.
-4. Só inclua quem não tem domínio próprio em nenhuma fonte pública. Se encontrar
-   um domínio, mesmo fora do ar ou bloqueado, descarte.
-5. Se não for possível confirmar a ausência de site, descarte. Nunca marque
-   `SEM SITE` por suposição.
+   `"{empresa}" site oficial`. Anote o endereço que aparecer.
+3. Abra o perfil/página pública (Instagram, Facebook, Doctoralia ou diretório) e
+   confirme nome, endereço na cidade e telefone. Veja se a bio aponta para um
+   domínio próprio: se aponta, esse é o `site`. Colha a evidência de WhatsApp.
+4. Só deixe o campo `site` vazio quando o Maps **e** a busca web não trouxerem
+   nenhum endereço. Esse é o único caso de `sem_presenca`.
+5. Achou domínio próprio? Coloque no campo `site` e rode o passo 4 (verificação
+   de defeito) para saber se o lead é frio ou morno.
 
 Não aceite apenas o trecho da busca: abra a página ou a ficha.
 
@@ -111,8 +132,11 @@ Campos por empresa:
 - **whatsapp_evidencia**: link `wa.me` / `api.whatsapp.com` ou trecho da fonte
   dizendo que o número é WhatsApp. Fica interno; não vira coluna na saída.
 - **localizacao**: endereço curto ou praça (ex.: `Boa Viagem · Recife`).
-- **site**: deve ficar vazio; o script grava `SEM SITE`.
-- **diagnostico**: opcional; o script grava `Sem site`.
+- **site**: o endereço que você achou — domínio, perfil, link de agregador — ou
+  vazio quando o Maps e a busca web não trouxeram nada. É daqui que sai a
+  categoria.
+- **diagnostico**: opcional, vem do `check_site.py`. Só é usado quando o
+  negócio tem site próprio: ele esquenta o lead de frio para morno.
 
 ### 3. Validar WhatsApp
 
@@ -135,20 +159,30 @@ O script usa a API configurada em `WHATSAPP_CHECK_API_URL` (e, se precisar,
 `nao_verificado`; não invente o resultado. Nunca marque verde por suposição e
 nunca marque `nao_whatsapp` sem uma checagem real.
 
-### 4. Confirmar ausência de site
+### 4. Verificar o site próprio encontrado
 
-Esta skill **não avalia site ruim**: qualquer site próprio exclui o lead.
+Quando o lead tem domínio próprio, rode o verificador para saber se o site tem
+defeito. Site com defeito é lead de refação, não lead frio.
 
-- Se um domínio for suspeito, você pode usar o verificador para confirmar que
-  ele existe, mas o resultado não qualifica o lead. Domínio encontrado =
-  descarte, mesmo se estiver fora do ar.
-- Não use `check_site.py` para transformar site ruim em lead. A lista é apenas
-  de negócios sem site.
-- Sem confirmação de ausência de site: descarte o lead.
+```bash
+python "<skill_dir>/scripts/check_site.py" "https://exemplo.com.br"
+```
+
+- `diagnostico` não vazio (`Site fora do ar`, `Site sem HTTPS`,
+  `não responsivo`, `Certificado SSL inválido`) → passe o texto no campo
+  `diagnostico`; o lead vira **morno**.
+- `diagnostico` vazio → o lead fica **frio**.
+- `bloqueado: true` ou `verificado: false` → não invente defeito. Deixe
+  `diagnostico` vazio e registre a fonte bloqueada na resposta.
+- O verificador não executa JavaScript: um SPA sem `<meta viewport>` no HTML
+  inicial aparece como não responsivo. Confirme no navegador antes de usar esse
+  diagnóstico.
+
+Para negócios sem domínio próprio, pule este passo: a categoria já basta.
 
 ### 5. Montar o JSON
 
-Crie `prospeccao-tmp/dados.json` somente com leads sem site:
+Crie `prospeccao-tmp/dados.json` com o que você achou de cada negócio:
 
 ```json
 [
@@ -158,25 +192,35 @@ Crie `prospeccao-tmp/dados.json` somente com leads sem site:
     "whatsapp_status": "whatsapp",
     "whatsapp_evidencia": "https://wa.me/5581912345678 na bio do Instagram",
     "localizacao": "Boa Viagem · Recife",
-    "site": "",
+    "site": "instagram.com/padariaexemplo",
     "diagnostico": ""
   },
   {
-    "empresa": "Mercado Sem Site",
+    "empresa": "Mercado Sem Nada",
     "whatsapp": "+55 81 3232-1010",
     "whatsapp_status": "nao_verificado",
     "whatsapp_evidencia": "",
     "localizacao": "Pina · Recife",
     "site": "",
     "diagnostico": ""
+  },
+  {
+    "empresa": "Clínica Site Antigo",
+    "whatsapp": "+55 81 3232-2020",
+    "whatsapp_status": "nao_verificado",
+    "whatsapp_evidencia": "",
+    "localizacao": "Boa Vista · Recife",
+    "site": "https://clinicasiteantigo.com.br",
+    "diagnostico": "Site sem HTTPS; não responsivo"
   }
 ]
 ```
 
-O script descarta qualquer registro com site próprio e força `SEM SITE` e
-`Sem site` na saída. Campos aceitos: `empresa` (ou `nome`), `whatsapp` (ou
-`telefone`), `site`, `whatsapp_evidencia` (ou `evidencia`), `localizacao` e
-`diagnostico` (ou `motivo`).
+Esses três viram `Só rede social` (quente), `Sem site` (quente) e
+`Site próprio` com detalhe do defeito (morno). Campos aceitos: `empresa` (ou
+`nome`), `whatsapp` (ou `telefone`), `site` (ou `website`, `url`),
+`whatsapp_evidencia` (ou `evidencia`), `localizacao` e `diagnostico` (ou
+`motivo`).
 
 ### 6. Gerar CSV + XLSX formatado
 
@@ -191,6 +235,14 @@ Use `--xlsx outro.xlsx` para escolher o nome do XLSX.
 O XLSX é aberto no aplicativo padrão (Excel, se associado) automaticamente;
 use `--nao-abrir` para evitar.
 
+Só a lista clássica de leads sem site (as seis categorias quentes):
+
+```bash
+python "<skill_dir>/scripts/planilha.py" csv "leads_sem_site.csv" prospeccao-tmp/dados.json --somente-sem-site
+```
+
+`--somente-sem-site` funciona nos três comandos.
+
 CSV que já existe (só formata, sem alterar o CSV):
 
 ```bash
@@ -198,7 +250,8 @@ python "<skill_dir>/scripts/planilha.py" formatar "planilha.csv"
 ```
 
 Saída: `planilha - formatado.xlsx`. Use `--saida outro.xlsx` para escolher.
-Linhas com site próprio são ignoradas; a saída é só de negócios sem site.
+CSV das versões antigas, com colunas Site e Diagnóstico, continua sendo lido: a
+categoria é derivada da coluna Site.
 
 Adicionar empresas a um CSV existente (grava em cópia):
 
@@ -213,11 +266,14 @@ Use `--saida` e `--xlsx` para escolher os nomes.
 
 - Abra o XLSX com openpyxl e confirme: cabeçalho preto, WhatsApp verde só com
   `whatsapp_status: whatsapp` ou evidência pública; `nao_whatsapp` e
-  `nao_verificado` sem cor; **Site `SEM SITE` e Diagnóstico `Sem site` em
-  vermelho**; 5 colunas compactas e aba `Resumo`.
-- Responda com: caminho do CSV, caminho do XLSX, total de leads (todos sem
-  site), quantos com WhatsApp validado, quantos ficaram não verificados,
-  quantos foram descartados por ter site e fontes bloqueadas.
+  `nao_verificado` sem cor; Presença e Oportunidade pintadas pelo nível
+  (vermelho quente, âmbar morno, cinza frio); 6 colunas compactas e aba
+  `Resumo` com a distribuição por categoria.
+- Responda com: caminho do CSV, caminho do XLSX, total de leads, quantos
+  quentes, mornos e frios, a distribuição por categoria, quantos com WhatsApp
+  validado, quantos ficaram não verificados e as fontes bloqueadas.
+- Diga quantos leads ficaram em `sem_presenca` e que essa é a categoria que
+  depende de confirmação externa — é onde um erro passa sem o código perceber.
 - Lembre que os arquivos são um retrato da data e que a evidência de WhatsApp é
   pública, não confirmação oficial.
 
@@ -225,7 +281,7 @@ Use `--saida` e `--xlsx` para escolher os nomes.
 
 ### CSV
 
-Texto puro, separado por `;`, UTF-8, com **5 colunas**. Não tem cor nem largura
+Texto puro, separado por `;`, UTF-8, com **6 colunas**. Não tem cor nem largura
 de coluna — isso é normal em CSV. Não existe coluna Evidência nem Status
 WhatsApp; os dois ficam no JSON e só afetam a cor do XLSX.
 
@@ -234,8 +290,9 @@ WhatsApp; os dois ficam no JSON e só afetam a cor do XLSX.
 | Empresa | Nome do negócio |
 | WhatsApp | Número com DDD |
 | Localização | Praça ou endereço curto |
-| Site | Sempre `SEM SITE` |
-| Diagnóstico | Sempre `Sem site` |
+| Presença | `Sem site`, `Só rede social`, `Só agregador`, `Só link na bio`, `Só WhatsApp`, `Só perfil Google`, `Site em construtor grátis` ou `Site próprio` |
+| Detalhe | O domínio achado, ou o defeito do site próprio |
+| Oportunidade | `Quente`, `Morno` ou `Frio` |
 
 ### XLSX
 
@@ -245,9 +302,11 @@ Versão visual e compacta do mesmo CSV:
 - WhatsApp confirmado (`whatsapp_status: whatsapp`) ou com evidência pública:
   verde forte.
 - WhatsApp `nao_whatsapp` ou `nao_verificado`: normal, sem cor.
-- Site e Diagnóstico: sempre vermelho forte (`SEM SITE` / `Sem site`).
+- Presença e Oportunidade pintadas pelo nível: vermelho `C00000` quente, âmbar
+  `ED7D31` morno, cinza `A6A6A6` frio.
 - Colunas reduzidas, texto quebrado, cabeçalho congelado e filtro.
-- Aba `Resumo` com total, leads sem site, WhatsApp validado e % sem site.
+- Aba `Resumo` com total, quentes, mornos, frios, WhatsApp validado, % quentes
+  e a contagem por categoria de presença.
 
 O XLSX é gerado e aberto no aplicativo padrão (Excel, se associado) pelos
 comandos `csv`, `formatar` e `csv-adicionar`. Use `--nao-abrir` em
@@ -301,12 +360,22 @@ WhatsApp.
 - `SECURITY.md`: como reportar falhas e LGPD.
 - `CHANGELOG.md`: histórico de versões.
 - `evals/casos.md`: 8 casos de comportamento.
-- `tests/`: 36 testes de fumaça.
+- `tests/`: 71 testes de fumaça.
 - CI: `python -m unittest discover -s tests -v`.
 
 ## Personalizar
 
-Para exibir o segmento no lugar de "Empresa" (ex.: "Padaria"), troque
-`HEADERS` em `scripts/csv_formatado.py` e `CSV_HEADERS` em
-`scripts/planilha.py`. O texto fixo da coluna Site e do Diagnóstico fica em
-`SEM_SITE` e `DIAGNOSTICO_SEM_SITE` em `scripts/site_utils.py`.
+Tudo que define a taxonomia fica em `scripts/site_utils.py`:
+
+- `FAMILIAS`: os domínios de cada categoria. Agregador novo no mercado entra
+  aqui — uma linha, sem mexer em lógica.
+- `ROTULOS`: o texto que aparece na coluna Presença.
+- `OPORTUNIDADES`: o nível de cada categoria (`quente`, `morno`, `frio`).
+  `CATEGORIAS_SEM_SITE` é derivada daqui, então mudar um nível muda o filtro
+  `--somente-sem-site` junto.
+- `TLDS_CONHECIDOS`: os TLDs aceitos quando o domínio aparece solto no meio de
+  uma frase, sem `https://` nem `www.`.
+
+Para exibir o segmento no lugar de "Empresa" (ex.: "Padaria"), troque `HEADERS`
+em `scripts/csv_formatado.py` e `CSV_HEADERS` em `scripts/planilha.py`. As
+cores por nível ficam em `CORES_OPORTUNIDADE`, em `scripts/csv_formatado.py`.

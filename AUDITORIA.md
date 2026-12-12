@@ -1,26 +1,35 @@
 ﻿# Auditoria da skill prospeccao-sites
 
-Data: 10/12/2026
-Versão: 2.2.0
+Data: 12/12/2026
+Versão: 2.5.0
 Auditoria externa (Claude, v2.1.0): **6,5/10**
-Autoavaliação anterior: 8,4/10 — a externa é a referência; após os P0, precisa
-de nova auditoria.
+Auditoria interna da v2.3.0: **6,5/10** → correções na v2.4.0 e mudança de
+regra na v2.5.0. A externa continua sendo a referência; precisa de nova
+auditoria.
 
 ## O que faz
 
-- Pesquisa empresas por segmento e local, **somente sem site próprio**.
-- Confere o campo Site no Google Maps/Playwright e na busca web; descarta quem
-  tem domínio próprio.
+- Pesquisa empresas por segmento e local e **classifica a presença digital** de
+  cada uma em oito categorias.
+- Lê o campo Site no Google Maps/Playwright e na busca web e deriva a categoria
+  do domínio encontrado, por regra de código.
+- Atribui oportunidade: `quente` (sem site próprio), `morno` (construtor grátis
+  ou site próprio com defeito) e `frio` (site próprio saudável).
+- Usa `check_site.py` para diagnosticar o site próprio e esquentar o lead.
 - Gera CSV + XLSX compacto e colorido, com abertura no aplicativo padrão.
-- Saída com 5 colunas: Empresa, WhatsApp, Localização, Site e Diagnóstico.
-- Site sempre `SEM SITE`; Diagnóstico sempre `Sem site`; sem coluna Evidência.
+- Saída com 6 colunas: Empresa, WhatsApp, Localização, Presença, Detalhe e
+  Oportunidade. Nenhuma é constante.
+- `--somente-sem-site` mantém só as categorias quentes, que era o
+  comportamento das versões 2.2 a 2.4.
 - Valida WhatsApp com API configurável (`check_whatsapp.py`) ou evidência
   pública; a evidência fica interna.
-- Funciona com CSV novo, existente e incremento em cópia.
+- Funciona com CSV novo, existente e incremento em cópia, inclusive CSV das
+  versões antigas com colunas Site e Diagnóstico.
 
 ## O que não faz
 
-- Não inclui empresa com site próprio, mesmo site ruim ou fora do ar.
+- Não prova que um negócio não tem site; `sem_presenca` é afirmação negativa e
+  depende da confirmação do agente no Maps e na busca web.
 - Não confirma oficialmente se um número tem WhatsApp.
 - Não cria o site do lead; apenas prospecta.
 - Não envia mensagem, não liga e não faz login.
@@ -74,28 +83,51 @@ de nova auditoria.
 - Limite conhecido: DNS rebinding não está coberto; a auditoria profunda
   registra isso.
 
-## Mudança de regra na 2.2.0
+## Mudança de regra na 2.2.0 (substituída na 2.5.0)
 
 - A skill passou a aceitar **somente negócios sem site próprio**. Qualquer
-  domínio próprio exclui o lead, mesmo que o site esteja fora do ar.
-- Google Maps/Playwright é a verificação prioritária do campo Site; sem
-  navegador, a busca web/fetch confirma a ausência de domínio.
+  domínio próprio excluía o lead, mesmo com o site fora do ar.
 - A coluna Evidência saiu do CSV/XLSX. A evidência de WhatsApp ficou interna,
   usada apenas para validar e pintar a célula de verde.
 - Site sempre `SEM SITE` e Diagnóstico `Sem site`, em vermelho no XLSX.
-- Scripts descartam registros/linhas com site próprio.
-- README, SKILL, referência do Maps, exemplos e evals atualizados.
+
+Esse filtro virou a flag `--somente-sem-site` na 2.5.0.
+
+## Mudança de regra na 2.5.0
+
+- A skill **classifica** em vez de filtrar: oito categorias de presença
+  digital, cada uma com uma oportunidade (`quente`, `morno`, `frio`).
+- Motivo: "não tem site" é afirmação negativa que nenhuma fonte prova, e o
+  script apenas a carimbava. Classificar o domínio encontrado é determinístico.
+- Ganhos de qualidade: as duas colunas constantes e o `% sem site` tautológico
+  desapareceram; `check_site.py` saiu de código morto para o caminho principal;
+  e um erro de classificação passou a trocar o rótulo em vez de apagar o lead.
+- Limite que a mudança **não** resolve: `sem_presenca` continua dependendo da
+  confirmação externa do agente.
+- README, SKILL, CHANGELOG e testes atualizados; 71 testes verdes.
 
 ## Testes atuais
 
-- 36 testes de fumaça; todos passam.
+- 71 testes de fumaça; todos passam.
 - CI no GitHub Actions: Python 3.9, 3.12 e 3.13.
 - `python -m unittest discover -s tests -v`.
 
 ## Limitações que permanecem
 
-- Não há eval automático de comportamento; os 8 casos são manuais.
-- O apóstrofo de proteção de fórmula (`'=...`) pode aparecer no CSV.
+- Não há eval automático de comportamento; os 8 casos são manuais, e não existe
+  gabarito rotulado para medir precisão por categoria.
+- **Nenhum script confirma a ausência de site.** A categoria `sem_presenca`
+  vem do agente: se ele deixar o campo `site` vazio para um negócio que tem
+  site, o código não percebe. As outras sete categorias são determinísticas.
+- Domínio solto em texto livre só é reconhecido quando o TLD está em
+  `TLDS_CONHECIDOS` (`site_utils.py`). Com `https://` ou `www.`, qualquer TLD
+  vale, e domínio de família conhecida não passa pela trava.
+- `FAMILIAS` é lista fechada: um agregador novo é classificado como
+  `site_proprio` até ser adicionado. A partir da v2.5.0 isso só erra o rótulo —
+  o lead não é mais descartado.
+- `check_whatsapp.py` não valida o destino da API: `WHATSAPP_CHECK_API_URL`
+  aceita qualquer host http/https, inclusive interno.
+- O apóstrofo de proteção de fórmula (`'=...`) aparece no CSV e no XLSX.
 - `check_site.py` não executa JavaScript; confirme SPAs no navegador.
 - Sem limite de ritmo por código; a regra de 20 por praça é operacional.
 - O comando `csv` não é atômico entre CSV e XLSX.
@@ -106,7 +138,13 @@ de nova auditoria.
 
 ## Conclusão
 
-Os P0 da v2.1.0 e os P0/P1 F1/F4 da auditoria profunda foram corrigidos e
-cobertos por testes. A nota de 6,5 era da v2.1.0; a v2.1.2 precisa de nova
-auditoria. Para chegar perto de 9, faltam evals automáticos, plugin/demo e
-política de retenção operacional.
+Os P0 da v2.1.0, os P0/P1 F1/F4 da auditoria profunda e os achados N1/N3/N4/N5
+mais F2/F16 da auditoria da v2.3.0 foram corrigidos e cobertos por testes. A
+v2.5.0 trocou o filtro por classificação, o que resolveu a tautologia das
+colunas, reaproveitou o `check_site.py` e rebaixou a severidade do erro de
+classificação.
+
+Autoavaliação da v2.5.0: **8,0/10**, pendente de auditoria externa. O ponto que
+falta para 9 é medição: um gabarito rotulado e um runner que calcule precisão
+por categoria. Sem número medido, 8,0 continua sendo autoavaliação. Também
+faltam plugin/demo e política de retenção operacional.

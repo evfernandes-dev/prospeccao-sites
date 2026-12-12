@@ -1,22 +1,43 @@
 # prospeccao-sites
 
-Encontra **clínicas, empresas, comércios e lojas SEM SITE** e gera um **CSV** +
-um **XLSX colorido** pronto para vender sites.
+Encontra **clínicas, empresas, comércios e lojas**, classifica o que cada uma
+tem na porta de entrada e gera um **CSV** + um **XLSX colorido** pronto para
+vender sites.
 
-> **Regra de ouro:** só entra negócio **sem site próprio**. Se tiver site,
-> mesmo ruim ou fora do ar, fica de fora.
+> **Regra de ouro:** o lead entra com a categoria que ele tem. Classificar é
+> afirmação sobre o que você achou; "não tem site" é afirmação sobre o que você
+> não achou, e exige confirmação no Maps **e** na busca web.
 >
 > **WhatsApp:** fica verde só quando o número é confirmado como WhatsApp
 > (API de verificação ou evidência pública). Sem confirmação, fica sem cor.
+
+## As oito categorias
+
+| Categoria | Oportunidade |
+| --- | --- |
+| `Sem site` — só telefone e ficha do Maps | Quente |
+| `Só rede social` — Instagram, Facebook, TikTok, LinkedIn | Quente |
+| `Só agregador` — iFood, Doctoralia, Goomer, aiqfome, Booksy | Quente |
+| `Só link na bio` — Linktree, bio.link, Beacons | Quente |
+| `Só WhatsApp` — `wa.me`, `wa.link` | Quente |
+| `Só perfil Google` — `g.page`, `negocio.site` | Quente |
+| `Site em construtor grátis` — subdomínio de Wix, Blogspot, WordPress.com | Morno |
+| `Site próprio` — domínio próprio | Frio, ou Morno com defeito |
+
+**Quente** = dá para vender um site. **Morno** = dá para vender refação.
+**Frio** = site próprio saudável.
 
 ## Como funciona
 
 1. Você pede: **“3 clínicas sem site em Rio Branco, Acre”**.
 2. O agente pesquisa no Google Maps (Playwright MCP) e na busca web.
-3. Abre a ficha do negócio e confere o campo **Site**.
-4. Se tiver site próprio, descarta. Instagram, Facebook, Linktree, iFood e
-   Doctoralia **não** contam como site.
+3. Abre a ficha do negócio e anota o que está no campo **Site**.
+4. O script classifica pelo domínio. Para site próprio, `check_site.py` diz se
+   há defeito, e o lead vira Morno em vez de Frio.
 5. Gera o CSV + XLSX e abre o XLSX no Excel.
+
+Para só a lista clássica de leads sem site, use `--somente-sem-site`: ele mantém
+as seis categorias quentes.
 
 ## Instalação
 
@@ -122,25 +143,30 @@ python scripts/planilha.py formatar leads.csv
 ```
 
 Saída: `leads - formatado.xlsx`.
-Linhas com site próprio são ignoradas.
+CSV das versões antigas, com colunas Site e Diagnóstico, continua sendo lido: a
+categoria é derivada da coluna Site.
 
 ## O que sai no arquivo
 
 ### CSV
 
-5 colunas, separadas por `;`:
+6 colunas, separadas por `;`:
 
-| Empresa | WhatsApp | Localização | Site | Diagnóstico |
-| --- | --- | --- | --- | --- |
-| Clínica Exemplo | +55 68 99999-9999 | Centro · Rio Branco | SEM SITE | Sem site |
+| Empresa | WhatsApp | Localização | Presença | Detalhe | Oportunidade |
+| --- | --- | --- | --- | --- | --- |
+| Clínica Exemplo | +55 68 99999-9999 | Centro · Rio Branco | Sem site | | Quente |
+| Padaria Insta | +55 68 99999-9998 | Centro · Rio Branco | Só rede social | instagram.com | Quente |
+| Loja Antiga | +55 68 99999-9997 | Centro · Rio Branco | Site próprio | Site fora do ar | Morno |
 
 ### XLSX
 
 - Cabeçalho preto com letra branca.
 - WhatsApp confirmado: **verde**.
 - WhatsApp não confirmado: sem cor.
-- Site e Diagnóstico: **vermelho** com `SEM SITE` / `Sem site`.
-- Aba **Resumo** com total, sem site e WhatsApp validado.
+- Presença e Oportunidade pintadas pelo nível: **vermelho** quente, **âmbar**
+  morno, **cinza** frio.
+- Aba **Resumo** com total, quentes, mornos, frios, WhatsApp validado,
+  % quentes e a contagem por categoria.
 
 ## Validar WhatsApp
 
