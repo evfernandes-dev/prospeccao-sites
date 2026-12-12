@@ -121,15 +121,20 @@ class TestXLSX(unittest.TestCase):
             self.assertEqual(ws["A1"].fill.fgColor.rgb, "00000000")
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B3"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(ws["D2"].value, "SEM SITE")
+            # Lead 1 não tem site: quente, vermelho.
+            self.assertEqual(ws["D2"].value, "Sem site")
             self.assertEqual(ws["D2"].fill.fgColor.rgb, "00C00000")
-            self.assertEqual(ws["D3"].fill.fgColor.rgb, "00C00000")
-            self.assertEqual(ws["E3"].fill.fgColor.rgb, "00C00000")
-            self.assertEqual(ws.max_column, 5)
-            self.assertNotIn("Evidência", [ws.cell(row=1, column=c).value for c in range(1, 6)])
+            self.assertEqual(ws["F2"].value, "Quente")
+            # Lead 2 tem site próprio fora do ar: morno, âmbar.
+            self.assertEqual(ws["D3"].value, "Site próprio")
+            self.assertEqual(ws["E3"].value, "Site fora do ar")
+            self.assertEqual(ws["F3"].value, "Morno")
+            self.assertEqual(ws["D3"].fill.fgColor.rgb, "00ED7D31")
+            self.assertEqual(ws.max_column, 6)
+            self.assertNotIn("Evidência", [ws.cell(row=1, column=c).value for c in range(1, 7)])
             self.assertGreaterEqual(ws.row_dimensions[2].height, 24)
             self.assertEqual(wb["Resumo"]["B3"].value, "=COUNTA(Leads!A:A)-1")
-            self.assertEqual(wb["Resumo"]["B4"].value, '=COUNTIF(Leads!D:D,"SEM SITE")')
+            self.assertEqual(wb["Resumo"]["B4"].value, '=COUNTIF(Leads!F:F,"Quente")')
 
     def test_resumo_conta_whatsapp_com_telefone_e_evidencia(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -170,8 +175,8 @@ class TestXLSX(unittest.TestCase):
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B3"].fill.fgColor.rgb, "0000B050")
             self.assertNotEqual(ws["B4"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(wb["Resumo"]["B5"].value, 1)
-            self.assertEqual(wb["Resumo"]["B6"].value, "=IF(B3=0,0,B4/B3)")
+            self.assertEqual(wb["Resumo"]["B7"].value, 1)
+            self.assertEqual(wb["Resumo"]["B8"].value, "=IF(B3=0,0,B4/B3)")
 
     def test_formatar_csv_existente(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -189,10 +194,10 @@ class TestXLSX(unittest.TestCase):
 
             ws = load_workbook(saida)["Leads"]
             self.assertEqual(ws.max_row, 2)
-            self.assertEqual(ws.max_column, 5)
+            self.assertEqual(ws.max_column, 6)
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(ws["D2"].value, "SEM SITE")
-            self.assertEqual(ws["E2"].value, "Sem site")
+            self.assertEqual(ws["D2"].value, "Sem site")
+            self.assertEqual(ws["F2"].value, "Quente")
 
 
 class TestCheckSite(unittest.TestCase):
@@ -393,7 +398,7 @@ class TestSitesNaoProprios(unittest.TestCase):
             "clinicaexemplo.com.br",
         )
 
-    def test_csv_e_xlsx_mostram_sem_site_para_rede_social(self):
+    def test_csv_e_xlsx_classificam_rede_social(self):
         with tempfile.TemporaryDirectory() as pasta:
             dados = Path(pasta) / "dados.json"
             dados.write_text(
@@ -417,19 +422,22 @@ class TestSitesNaoProprios(unittest.TestCase):
             csv_formatado.gerar_xlsx(registros, xlsx_saida)
 
             texto_csv = csv_saida.read_text(encoding="utf-8-sig")
-            self.assertNotIn("instagram.com", texto_csv)
             linhas = list(csv.reader(io.StringIO(texto_csv), delimiter=";"))
-            self.assertEqual(linhas[1][3], "SEM SITE")
-            self.assertEqual(linhas[1][4], "Sem site")
+            self.assertEqual(linhas[1][3], "Só rede social")
+            self.assertEqual(linhas[1][4], "instagram.com")
+            self.assertEqual(linhas[1][5], "Quente")
 
             from openpyxl import load_workbook
 
             ws = load_workbook(xlsx_saida)["Leads"]
-            self.assertEqual(ws["D2"].value, "SEM SITE")
-            self.assertEqual(ws["E2"].value, "Sem site")
+            self.assertEqual(ws["D2"].value, "Só rede social")
+            self.assertEqual(ws["E2"].value, "instagram.com")
+            self.assertEqual(ws["F2"].value, "Quente")
 
 
 class TestRegraSomenteSemSite(unittest.TestCase):
+    """O filtro antigo continua disponível em `--somente-sem-site`."""
+
     def test_json_com_site_proprio_e_descartado(self):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = Path(pasta) / "dados.json"
@@ -450,11 +458,40 @@ class TestRegraSomenteSemSite(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            registros = planilha.carregar_registros(caminho)
+            registros = planilha.carregar_registros(caminho, somente_sem_site=True)
             self.assertEqual(len(registros), 1)
             self.assertEqual(registros[0]["empresa"], "Sem Site")
-            self.assertEqual(registros[0]["site"], "")
-            self.assertEqual(registros[0]["diagnostico"], "Sem site")
+            self.assertEqual(registros[0]["presenca"], "rede_social")
+            self.assertEqual(registros[0]["oportunidade"], "quente")
+
+    def test_sem_filtro_o_site_proprio_entra_classificado(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "dados.json"
+            caminho.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Com Site",
+                            "whatsapp": "+55 81 90000-0000",
+                            "site": "https://clinicaexemplo.com.br",
+                        },
+                        {
+                            "empresa": "Sem Site",
+                            "whatsapp": "+55 81 90000-0001",
+                            "site": "https://instagram.com/perfil",
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            registros = planilha.carregar_registros(caminho)
+            self.assertEqual(len(registros), 2)
+            categorias = {r["empresa"]: r["presenca"] for r in registros}
+            self.assertEqual(categorias["Com Site"], "site_proprio")
+            self.assertEqual(categorias["Sem Site"], "rede_social")
+            niveis = {r["empresa"]: r["oportunidade"] for r in registros}
+            self.assertEqual(niveis["Com Site"], "frio")
+            self.assertEqual(niveis["Sem Site"], "quente")
 
     def test_csv_com_site_proprio_e_descartado(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -465,12 +502,15 @@ class TestRegraSomenteSemSite(unittest.TestCase):
                 "Sem Site;+55 81 90000-0001;Recife;SEM SITE;Sem site\n",
                 encoding="utf-8-sig",
             )
-            registros = csv_formatado.ler_csv(caminho)
+            registros = csv_formatado.ler_csv(caminho, somente_sem_site=True)
             self.assertEqual(len(registros), 1)
             self.assertEqual(registros[0]["empresa"], "Sem Site")
             self.assertEqual(registros[0]["site"], "")
+            self.assertEqual(
+                len(csv_formatado.ler_csv(caminho)), 2, "sem filtro, os dois entram"
+            )
 
-    def test_csv_sempre_sem_site_e_sem_evidencia(self):
+    def test_csv_nao_vaza_evidencia_de_whatsapp(self):
         with tempfile.TemporaryDirectory() as pasta:
             saida = Path(pasta) / "saida.csv"
             planilha.escrever_csv(
@@ -481,6 +521,9 @@ class TestRegraSomenteSemSite(unittest.TestCase):
                         "whatsapp_evidencia": "https://wa.me/5581900000000",
                         "localizacao": "Recife",
                         "site": "clinicaexemplo.com.br",
+                        "presenca": "site_proprio",
+                        "detalhe": "Site sem HTTPS",
+                        "oportunidade": "morno",
                         "diagnostico": "Site sem HTTPS",
                     }
                 ],
@@ -491,10 +534,17 @@ class TestRegraSomenteSemSite(unittest.TestCase):
             )
             self.assertEqual(
                 linhas[0],
-                ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"],
+                [
+                    "Empresa",
+                    "WhatsApp",
+                    "Localização",
+                    "Presença",
+                    "Detalhe",
+                    "Oportunidade",
+                ],
             )
-            self.assertEqual(linhas[1][3], "SEM SITE")
-            self.assertEqual(linhas[1][4], "Sem site")
+            self.assertEqual(linhas[1][3], "Site próprio")
+            self.assertEqual(linhas[1][5], "Morno")
             self.assertNotIn("wa.me", saida.read_text(encoding="utf-8-sig"))
 
 
@@ -520,7 +570,7 @@ class TestWhatsAppStatus(unittest.TestCase):
 
             wb = load_workbook(saida)
             self.assertEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(wb["Resumo"]["B5"].value, 1)
+            self.assertEqual(wb["Resumo"]["B7"].value, 1)
 
     def test_status_nao_whatsapp_nao_fica_verde_mesmo_com_evidencia(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -543,7 +593,7 @@ class TestWhatsAppStatus(unittest.TestCase):
 
             wb = load_workbook(saida)
             self.assertNotEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(wb["Resumo"]["B5"].value, 0)
+            self.assertEqual(wb["Resumo"]["B7"].value, 0)
 
     def test_status_nao_verificado_usa_evidencia_publica(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -566,7 +616,7 @@ class TestWhatsAppStatus(unittest.TestCase):
 
             wb = load_workbook(saida)
             self.assertEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(wb["Resumo"]["B5"].value, 1)
+            self.assertEqual(wb["Resumo"]["B7"].value, 1)
 
     def test_csv_com_coluna_status_whatsapp(self):
         with tempfile.TemporaryDirectory() as pasta:
@@ -707,6 +757,526 @@ class TestSSRFCheckSite(unittest.TestCase):
         self.assertFalse(info["verificado"])
         self.assertFalse(info["fora_do_ar"])
         self.assertEqual(info["diagnostico"], "")
+
+
+class TestDominioComTextoEmVolta(unittest.TestCase):
+    """N1: site cercado de texto precisa descartar o lead."""
+
+    def test_site_com_observacao_ao_lado_e_detectado(self):
+        casos = [
+            "www.temsite.com.br (fora do ar)",
+            "temsite.com.br - desatualizado",
+            "Site: https://temsite.com.br/sobre",
+            "tem site, temsite.com.br, antigo",
+        ]
+        for valor in casos:
+            with self.subTest(valor=valor):
+                self.assertEqual(site_utils.extrair_dominio(valor), "temsite.com.br")
+                self.assertTrue(site_utils.tem_site_proprio(valor))
+
+    def test_rede_social_com_texto_ao_lado_continua_sem_site(self):
+        casos = [
+            "só instagram.com/padaria",
+            "https://www.instagram.com/padaria (bio)",
+            "linktr.ee/padaria e wa.me/5581900000000",
+        ]
+        for valor in casos:
+            with self.subTest(valor=valor):
+                self.assertEqual(site_utils.extrair_dominio(valor), "")
+
+    def test_email_nao_conta_como_site(self):
+        self.assertEqual(site_utils.extrair_dominio("contato@exemplo.com.br"), "")
+
+    def test_perfil_com_arroba_e_frase_nao_viram_dominio(self):
+        self.assertEqual(site_utils.extrair_dominio("Instagram @padaria.oficial"), "")
+        self.assertEqual(site_utils.extrair_dominio("SEM SITE"), "")
+        self.assertEqual(site_utils.extrair_dominio("EXEMPLO .COM"), "")
+
+    def test_json_com_site_cercado_de_texto_e_descartado(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "dados.json"
+            caminho.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Com Site",
+                            "whatsapp": "+55 81 90000-0000",
+                            "site": "www.temsite.com.br (fora do ar)",
+                        },
+                        {
+                            "empresa": "Sem Site",
+                            "whatsapp": "+55 81 90000-0001",
+                            "site": "instagram.com/perfil",
+                        },
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            registros = planilha.carregar_registros(caminho, somente_sem_site=True)
+            self.assertEqual([r["empresa"] for r in registros], ["Sem Site"])
+            todos = planilha.carregar_registros(caminho)
+            self.assertEqual(
+                {r["empresa"]: r["presenca"] for r in todos},
+                {"Com Site": "site_proprio", "Sem Site": "rede_social"},
+            )
+
+
+class TestAgregadoresNaoSaoSite(unittest.TestCase):
+    """N5: cardápio e agenda em agregador não é site próprio."""
+
+    DOMINIOS = [
+        "goomer.app",
+        "anota.ai",
+        "aiqfome.com",
+        "bio.link",
+        "beacons.ai",
+        "g.page",
+        "cardapioweb.com",
+        "booksy.com",
+    ]
+
+    def test_agregadores_nao_descartam_o_lead(self):
+        for dominio in self.DOMINIOS:
+            with self.subTest(dominio=dominio):
+                self.assertEqual(site_utils.extrair_dominio("https://" + dominio + "/x"), "")
+
+    def test_subdominio_de_agregador_tambem_nao_e_site(self):
+        self.assertEqual(site_utils.extrair_dominio("https://pedido.aiqfome.com/x"), "")
+        self.assertEqual(site_utils.extrair_dominio("https://delivery.anota.ai/x"), "")
+
+
+class TestEvidenciaWhatsApp(unittest.TestCase):
+    """N4: verde só com link de WhatsApp ou texto que cite WhatsApp."""
+
+    def test_texto_livre_nao_e_evidencia(self):
+        for valor in ["achei no insta", "telefone da fachada", "site", "x"]:
+            with self.subTest(valor=valor):
+                self.assertFalse(site_utils.evidencia_whatsapp_valida(valor))
+                self.assertFalse(
+                    site_utils.whatsapp_confirmado("81999999999", "nao_verificado", valor)
+                )
+
+    def test_link_e_texto_explicito_sao_evidencia(self):
+        validos = [
+            "https://wa.me/5581900000000",
+            "https://api.whatsapp.com/send?phone=5581900000000",
+            "wa.link/abc123",
+            "botão WhatsApp na bio do Instagram",
+            "o perfil diz Whats App para pedidos",
+        ]
+        for valor in validos:
+            with self.subTest(valor=valor):
+                self.assertTrue(site_utils.evidencia_whatsapp_valida(valor))
+                self.assertTrue(
+                    site_utils.whatsapp_confirmado("81999999999", "nao_verificado", valor)
+                )
+
+    def test_negacao_nao_e_evidencia(self):
+        for valor in ["não tem whatsapp", "nao possui whatsapp", "não atende por whatsapp"]:
+            with self.subTest(valor=valor):
+                self.assertFalse(site_utils.evidencia_whatsapp_valida(valor))
+
+    def test_xlsx_nao_fica_verde_com_evidencia_invalida(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "teste.xlsx"
+            csv_formatado.gerar_xlsx(
+                [
+                    {
+                        "empresa": "Sem prova",
+                        "whatsapp": "+55 81 90000-0000",
+                        "whatsapp_status": "nao_verificado",
+                        "whatsapp_evidencia": "achei no insta",
+                        "localizacao": "Recife",
+                        "site": "",
+                        "diagnostico": "",
+                    }
+                ],
+                saida,
+            )
+            from openpyxl import load_workbook
+
+            wb = load_workbook(saida)
+            self.assertNotEqual(wb["Leads"]["B2"].fill.fgColor.rgb, "0000B050")
+            self.assertEqual(wb["Resumo"]["B7"].value, 0)
+
+
+class TestProtecaoIgualNosDoisArquivos(unittest.TestCase):
+    """N3: CSV e XLSX precisam mostrar o mesmo texto."""
+
+    REGISTROS = [
+        {
+            "empresa": "@SUM(1+1)",
+            "whatsapp": "-1",
+            "whatsapp_status": "nao_verificado",
+            "whatsapp_evidencia": "",
+            "localizacao": "=cmd|'/c calc'!A1",
+            "site": "",
+            "diagnostico": "",
+        }
+    ]
+
+    def test_csv_e_xlsx_tem_o_mesmo_texto(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            csv_saida = Path(pasta) / "saida.csv"
+            xlsx_saida = Path(pasta) / "saida.xlsx"
+            registros = [
+                {
+                    chave: planilha.texto_seguro(valor) if chave != "diagnostico" else valor
+                    for chave, valor in self.REGISTROS[0].items()
+                }
+            ]
+            planilha.escrever_csv(registros, csv_saida)
+            csv_formatado.gerar_xlsx(registros, xlsx_saida)
+
+            linhas = list(
+                csv.reader(
+                    io.StringIO(csv_saida.read_text(encoding="utf-8-sig")), delimiter=";"
+                )
+            )
+            from openpyxl import load_workbook
+
+            ws = load_workbook(xlsx_saida)["Leads"]
+            for coluna in range(1, 7):
+                with self.subTest(coluna=coluna):
+                    # openpyxl guarda célula vazia como None; no CSV ela é "".
+                    self.assertEqual(
+                        linhas[1][coluna - 1],
+                        ws.cell(row=2, column=coluna).value or "",
+                    )
+
+    def test_xlsx_neutraliza_arroba_e_menos(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            saida = Path(pasta) / "saida.xlsx"
+            csv_formatado.gerar_xlsx(self.REGISTROS, saida)
+            from openpyxl import load_workbook
+
+            ws = load_workbook(saida)["Leads"]
+            self.assertEqual(ws["A2"].value, "'@SUM(1+1)")
+            self.assertEqual(ws["B2"].value, "'-1")
+            self.assertEqual(ws["C2"].value, "'=cmd|'/c calc'!A1")
+
+    def test_protecao_e_idempotente(self):
+        self.assertEqual(site_utils.proteger_csv(site_utils.proteger_csv("@cmd")), "'@cmd")
+        self.assertEqual(
+            site_utils.proteger_csv(site_utils.proteger_csv("+55 71 99999-9999")),
+            "+55 71 99999-9999",
+        )
+
+
+class TestDedupeNoComandoCsv(unittest.TestCase):
+    """F2: o comando csv novo também precisa deduplicar."""
+
+    def _rodar(self, registros, pasta):
+        dados = Path(pasta) / "dados.json"
+        saida = Path(pasta) / "leads.csv"
+        xlsx = Path(pasta) / "leads.xlsx"
+        dados.write_text(json.dumps(registros), encoding="utf-8")
+        resultado = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "planilha.py"),
+                "csv",
+                str(saida),
+                str(dados),
+                "--xlsx",
+                str(xlsx),
+                "--nao-abrir",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(resultado.stdout)
+
+    def test_lead_repetido_entra_uma_vez(self):
+        lead = {
+            "empresa": "Padaria X",
+            "whatsapp": "+55 81 91234-5678",
+            "localizacao": "Pina",
+            "site": "",
+            "diagnostico": "",
+        }
+        with tempfile.TemporaryDirectory() as pasta:
+            info = self._rodar([lead, dict(lead)], pasta)
+        self.assertEqual(info["leads"], 1)
+        self.assertEqual(info["ignoradas_duplicadas"], 1)
+
+    def test_sem_telefone_deduplica_por_local(self):
+        base = {"whatsapp": "", "site": "", "diagnostico": ""}
+        iguais = [
+            dict(base, empresa="Clínica Vida", localizacao="Pina"),
+            dict(base, empresa="Clínica Vida", localizacao="Pina"),
+        ]
+        with tempfile.TemporaryDirectory() as pasta:
+            info = self._rodar(iguais, pasta)
+        self.assertEqual(info["leads"], 1)
+        self.assertEqual(info["ignoradas_duplicadas"], 1)
+
+    def test_mesmo_nome_em_praca_diferente_continua(self):
+        base = {"whatsapp": "", "site": "", "diagnostico": ""}
+        distintos = [
+            dict(base, empresa="Clínica Vida", localizacao="Pina"),
+            dict(base, empresa="Clínica Vida", localizacao="Savassi"),
+        ]
+        with tempfile.TemporaryDirectory() as pasta:
+            info = self._rodar(distintos, pasta)
+        self.assertEqual(info["leads"], 2)
+        self.assertEqual(info["ignoradas_duplicadas"], 0)
+
+    def test_deduplicar_e_funcao_pura(self):
+        existentes = [{"empresa": "A", "whatsapp": "8199990000", "localizacao": "Pina"}]
+        novos = [
+            {"empresa": "A", "whatsapp": "+55 81 9999-0000", "localizacao": "Outro"},
+            {"empresa": "B", "whatsapp": "8188880000", "localizacao": "Pina"},
+        ]
+        lista, adicionadas, ignoradas = planilha.deduplicar(novos, existentes)
+        self.assertEqual(len(lista), 2)
+        self.assertEqual(adicionadas, 1)
+        self.assertEqual(ignoradas, 1)
+        self.assertEqual(len(existentes), 1)
+
+    def test_ddi_nao_cria_duplicata(self):
+        self.assertEqual(
+            planilha.chave_telefone("+55 81 99999-0000"),
+            planilha.chave_telefone("81 99999-0000"),
+        )
+        self.assertEqual(
+            planilha.chave_telefone("+55 81 3232-1010"),
+            planilha.chave_telefone("(81) 3232-1010"),
+        )
+
+    def test_ddd_55_local_nao_perde_digito(self):
+        self.assertEqual(planilha.chave_telefone("(55) 3333-4444"), "5533334444")
+        self.assertEqual(planilha.chave_telefone("+55 55 99988-7766"), "55999887766")
+
+
+class TestTaxonomiaDePresenca(unittest.TestCase):
+    """Cada categoria sai do domínio, sem julgamento do agente."""
+
+    CASOS = [
+        ("", "sem_presenca", "quente"),
+        ("SEM SITE", "sem_presenca", "quente"),
+        ("https://instagram.com/padaria", "rede_social", "quente"),
+        ("m.facebook.com/padaria", "rede_social", "quente"),
+        ("https://ifood.com.br/delivery/x", "agregador", "quente"),
+        ("goomer.app/lanchonete", "agregador", "quente"),
+        ("https://doctoralia.com.br/clinica", "agregador", "quente"),
+        ("linktr.ee/clinica", "link_na_bio", "quente"),
+        ("bio.link/padaria", "link_na_bio", "quente"),
+        ("bit.ly/padaria", "link_na_bio", "quente"),
+        ("wa.me/5581900000000", "contato_whatsapp", "quente"),
+        ("https://api.whatsapp.com/send?phone=55", "contato_whatsapp", "quente"),
+        ("g.page/clinica", "perfil_google", "quente"),
+        ("pizzaria.negocio.site", "perfil_google", "quente"),
+        ("loja.wixsite.com/loja", "construtor_gratis", "morno"),
+        ("padaria.blogspot.com", "construtor_gratis", "morno"),
+        ("https://advocaciaboa.com.br", "site_proprio", "frio"),
+        ("www.temsite.com.br (fora do ar)", "site_proprio", "frio"),
+    ]
+
+    def test_categoria_e_oportunidade(self):
+        for valor, categoria, nivel in self.CASOS:
+            with self.subTest(valor=valor):
+                presenca = site_utils.classificar_presenca(valor)
+                self.assertEqual(presenca.categoria, categoria)
+                self.assertEqual(presenca.oportunidade, nivel)
+                self.assertEqual(presenca.rotulo, site_utils.ROTULOS[categoria])
+
+    def test_dominio_proprio_ganha_de_rede_social_no_mesmo_texto(self):
+        presenca = site_utils.classificar_presenca(
+            "instagram.com/padaria e tambem www.padaria.com.br"
+        )
+        self.assertEqual(presenca.categoria, "site_proprio")
+        self.assertEqual(presenca.dominio, "padaria.com.br")
+
+    def test_toda_categoria_tem_rotulo_e_oportunidade(self):
+        for categoria in site_utils.ROTULOS:
+            with self.subTest(categoria=categoria):
+                self.assertIn(categoria, site_utils.OPORTUNIDADES)
+                self.assertIn(
+                    site_utils.OPORTUNIDADES[categoria], site_utils.ROTULO_OPORTUNIDADE
+                )
+
+    def test_categorias_sem_site_sao_as_quentes(self):
+        self.assertEqual(
+            site_utils.CATEGORIAS_SEM_SITE,
+            frozenset(
+                {
+                    "sem_presenca",
+                    "rede_social",
+                    "agregador",
+                    "link_na_bio",
+                    "contato_whatsapp",
+                    "perfil_google",
+                }
+            ),
+        )
+
+    def test_site_proprio_com_defeito_vira_morno(self):
+        presenca = site_utils.classificar_presenca("https://padaria.com.br")
+        self.assertEqual(site_utils.oportunidade_do_lead(presenca, ""), "frio")
+        self.assertEqual(
+            site_utils.oportunidade_do_lead(presenca, "Site fora do ar"), "morno"
+        )
+        self.assertEqual(
+            site_utils.detalhe_do_lead(presenca, "Site fora do ar"), "Site fora do ar"
+        )
+
+    def test_diagnostico_nao_esquenta_quem_nao_tem_site(self):
+        presenca = site_utils.classificar_presenca("instagram.com/padaria")
+        self.assertEqual(
+            site_utils.oportunidade_do_lead(presenca, "Site fora do ar"), "quente"
+        )
+
+    def test_construtor_gratis_conta_como_dominio(self):
+        self.assertEqual(
+            site_utils.extrair_dominio("loja.wixsite.com"), "loja.wixsite.com"
+        )
+        self.assertTrue(site_utils.tem_site_proprio("loja.wixsite.com"))
+
+    def test_perfil_google_nao_conta_como_dominio(self):
+        self.assertEqual(site_utils.extrair_dominio("pizzaria.negocio.site"), "")
+        self.assertFalse(site_utils.tem_site_proprio("g.page/clinica"))
+
+
+class TestSaidaClassificada(unittest.TestCase):
+    LEADS = [
+        {"empresa": "Sem nada", "whatsapp": "+55 81 90000-0001", "site": "", "localizacao": "Pina"},
+        {
+            "empresa": "Insta",
+            "whatsapp": "+55 81 90000-0002",
+            "site": "instagram.com/insta",
+            "localizacao": "Recife",
+        },
+        {
+            "empresa": "Wix",
+            "whatsapp": "+55 81 90000-0003",
+            "site": "loja.wixsite.com/loja",
+            "localizacao": "Recife",
+        },
+        {
+            "empresa": "Própria",
+            "whatsapp": "+55 81 90000-0004",
+            "site": "https://propria.com.br",
+            "localizacao": "Recife",
+        },
+    ]
+
+    def _rodar(self, pasta, extra=()):
+        dados = Path(pasta) / "dados.json"
+        saida = Path(pasta) / "leads.csv"
+        xlsx = Path(pasta) / "leads.xlsx"
+        dados.write_text(json.dumps(self.LEADS), encoding="utf-8")
+        resultado = subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "planilha.py"),
+                "csv",
+                str(saida),
+                str(dados),
+                "--xlsx",
+                str(xlsx),
+                "--nao-abrir",
+                *extra,
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(resultado.stdout), saida, xlsx
+
+    def test_resumo_nao_e_tautologico(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            info, _, xlsx = self._rodar(pasta)
+            self.assertEqual(info["leads"], 4)
+            self.assertEqual(info["quentes"], 2)
+            self.assertEqual(info["mornos"], 1)
+            self.assertEqual(info["frios"], 1)
+            self.assertEqual(
+                info["presencas"],
+                {
+                    "sem_presenca": 1,
+                    "rede_social": 1,
+                    "construtor_gratis": 1,
+                    "site_proprio": 1,
+                },
+            )
+            from openpyxl import load_workbook
+
+            resumo = load_workbook(xlsx)["Resumo"]
+            self.assertEqual(resumo["B4"].value, '=COUNTIF(Leads!F:F,"Quente")')
+            self.assertEqual(resumo["B5"].value, '=COUNTIF(Leads!F:F,"Morno")')
+            self.assertEqual(resumo["B6"].value, '=COUNTIF(Leads!F:F,"Frio")')
+
+    def test_nenhuma_coluna_e_constante(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            _, saida, _ = self._rodar(pasta)
+            linhas = list(
+                csv.reader(
+                    io.StringIO(saida.read_text(encoding="utf-8-sig")), delimiter=";"
+                )
+            )
+            for coluna in range(len(linhas[0])):
+                valores = {linha[coluna] for linha in linhas[1:]}
+                with self.subTest(coluna=linhas[0][coluna]):
+                    self.assertGreater(len(valores), 1)
+
+    def test_cores_por_oportunidade(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            _, _, xlsx = self._rodar(pasta)
+            from openpyxl import load_workbook
+
+            ws = load_workbook(xlsx)["Leads"]
+            esperado = {2: "00C00000", 3: "00C00000", 4: "00ED7D31", 5: "00A6A6A6"}
+            for linha, cor in esperado.items():
+                with self.subTest(linha=linha):
+                    self.assertEqual(ws.cell(row=linha, column=4).fill.fgColor.rgb, cor)
+                    self.assertEqual(ws.cell(row=linha, column=6).fill.fgColor.rgb, cor)
+
+    def test_filtro_somente_sem_site(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            info, saida, _ = self._rodar(pasta, extra=["--somente-sem-site"])
+            self.assertEqual(info["leads"], 2)
+            self.assertEqual(info["descartados_pelo_filtro"], 2)
+            self.assertEqual(info["frios"], 0)
+            self.assertEqual(info["mornos"], 0)
+            texto = saida.read_text(encoding="utf-8-sig")
+            self.assertNotIn("propria.com.br", texto)
+            self.assertNotIn("wixsite.com", texto)
+
+    def test_roundtrip_do_csv_novo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            _, saida, _ = self._rodar(pasta)
+            registros = csv_formatado.ler_csv(saida)
+            categorias = {r["empresa"]: r["presenca"] for r in registros}
+            self.assertEqual(
+                categorias,
+                {
+                    "Sem nada": "sem_presenca",
+                    "Insta": "rede_social",
+                    "Wix": "construtor_gratis",
+                    "Própria": "site_proprio",
+                },
+            )
+
+    def test_csv_antigo_com_coluna_site_continua_lendo(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "antigo.csv"
+            caminho.write_text(
+                "Empresa;WhatsApp;Localização;Site;Diagnóstico\n"
+                "Antigo Sem Site;+55 81 90000-0000;Recife;SEM SITE;Sem site\n"
+                "Antigo Insta;+55 81 90000-0001;Recife;instagram.com/x;Sem site\n"
+                "Antigo Com Site;+55 81 90000-0002;Recife;antigo.com.br;Site sem HTTPS\n",
+                encoding="utf-8-sig",
+            )
+            registros = csv_formatado.ler_csv(caminho)
+            categorias = {r["empresa"]: r["presenca"] for r in registros}
+            self.assertEqual(categorias["Antigo Sem Site"], "sem_presenca")
+            self.assertEqual(categorias["Antigo Insta"], "rede_social")
+            self.assertEqual(categorias["Antigo Com Site"], "site_proprio")
+            niveis = {r["empresa"]: r["oportunidade"] for r in registros}
+            self.assertEqual(niveis["Antigo Com Site"], "morno")
+            self.assertEqual(niveis["Antigo Sem Site"], "quente")
 
 
 if __name__ == "__main__":
