@@ -1,5 +1,82 @@
 # Changelog
 
+## 2.5.0
+
+**Mudança de regra: a skill deixa de filtrar e passa a classificar.** Em vez de
+aceitar só negócio sem site, ela classifica a presença digital de cada lead em
+oito categorias e atribui uma oportunidade. O comportamento das versões 2.2 a
+2.4 continua disponível em `--somente-sem-site`.
+
+Por que: "não tem site" é uma afirmação negativa que nenhuma fonte prova, e o
+script só a carimbava. Classificar o que foi encontrado é afirmação positiva,
+derivável do domínio por código.
+
+- Nova função `classificar_presenca()` em `scripts/site_utils.py` com as
+  categorias `sem_presenca`, `rede_social`, `agregador`, `link_na_bio`,
+  `contato_whatsapp`, `perfil_google`, `construtor_gratis` e `site_proprio`.
+  `FAMILIAS`, `ROTULOS` e `OPORTUNIDADES` concentram a taxonomia; agregador
+  novo entra com uma linha.
+- Oportunidade por lead: `quente` (não tem site próprio), `morno` (página em
+  construtor grátis, ou site próprio com defeito) e `frio` (site próprio
+  saudável).
+- CSV e XLSX passam de 5 para 6 colunas: Empresa, WhatsApp, Localização,
+  Presença, Detalhe e Oportunidade. As colunas constantes `Site` (`SEM SITE`) e
+  `Diagnóstico` (`Sem site`) deixam de existir.
+- **`check_site.py` volta ao caminho principal.** O diagnóstico de site (fora do
+  ar, sem HTTPS, não responsivo, SSL inválido) esquenta o lead de frio para
+  morno e aparece na coluna Detalhe. Desde a v2.2.0 o script era código morto.
+- Resumo deixa de ser tautológico. Antes, `% sem site` era 100% por construção;
+  agora o Resumo traz quentes, mornos, frios, % quentes e a contagem por
+  categoria de presença.
+- Cores por nível no XLSX: vermelho `C00000` quente, âmbar `ED7D31` morno,
+  cinza `A6A6A6` frio. Verde do WhatsApp inalterado.
+- `--somente-sem-site` nos três comandos (`csv`, `formatar`, `csv-adicionar`) e
+  em `csv_formatado.py`, mantendo apenas as categorias quentes.
+- CSV das versões antigas continua sendo lido: a categoria é derivada da coluna
+  Site, e `Diagnóstico` com valor `Sem site` é ignorado como diagnóstico.
+- `negocio.site` e `sites.google.com` passam a contar como `perfil_google`, não
+  como site próprio. Antes descartavam o lead; agora ele fica quente.
+- A trava de TLD da v2.4.0 deixa de valer para domínio de família conhecida, que
+  é reconhecido pelo nome. Corrige `linktr.ee` e `bit.ly`, que caíam em
+  `sem_presenca` por terem TLD fora de `TLDS_CONHECIDOS`.
+- Testes passam de 56 para 71, com `TestTaxonomiaDePresenca` e
+  `TestSaidaClassificada`, incluindo um teste que falha se qualquer coluna da
+  saída voltar a ser constante.
+
+## 2.4.0
+
+Correções da auditoria da v2.3.0.
+
+- `extrair_dominio` varre o texto inteiro em vez de olhar só o começo. Um campo
+  como `www.exemplo.com.br (fora do ar)` passava como "sem site" e entrava na
+  planilha; agora descarta o lead. E-mail (`contato@exemplo.com.br`) e perfil
+  (`@padaria.oficial`) continuam não contando como site.
+- Domínio solto no meio de uma frase só vale quando o TLD está em
+  `TLDS_CONHECIDOS`, para a frase "Instagram padaria.oficial" não descartar um
+  lead válido. Com `https://` ou `www.`, qualquer TLD vale.
+- Agregadores de cardápio, delivery e agenda entraram em `SITES_NAO_PROPRIOS`:
+  `goomer.app`, `anota.ai`, `aiqfome.com`, `rappi.com.br`, `99food.com.br`,
+  `cardapioweb.com`, `menudino.com`, `abrahao.com.br`, `booksy.com`,
+  `zenklub.com.br`, `bio.link`, `lnk.bio`, `beacons.ai`, `g.page`, `goo.gl` e
+  `whatsapp.com`. Eles deixam de descartar o lead.
+- Evidência de WhatsApp agora precisa citar um link (`wa.me`,
+  `api.whatsapp.com`, `chat.whatsapp.com`, `wa.link`, `w.app`) ou a palavra
+  WhatsApp. Texto livre como "achei no Instagram" não pinta mais a célula de
+  verde, e negação ("não tem whatsapp") nunca conta como evidência.
+- `proteger_csv` saiu de `planilha.py` para `site_utils.py` e passou a valer
+  também no XLSX. Antes o CSV gravava `'@SUM(1+1)` e o XLSX gravava
+  `@SUM(1+1)`; os dois arquivos agora mostram o mesmo texto. A função é
+  idempotente.
+- O comando `csv` passa a deduplicar (F2 da auditoria profunda). A dedupe virou
+  a função pura `deduplicar()`, usada por `csv` e `csv-adicionar`, e o comando
+  `csv` reporta `ignoradas_duplicadas`.
+- Lead sem telefone entra na dedupe pela dupla nome + localização; antes ficava
+  de fora. Mesmo nome em praça diferente continua sendo dois leads.
+- Telefone é comparado sem o DDI 55 (F16). `+55 81 99999-0000` e
+  `81 99999-0000` viram o mesmo lead, e o DDD 55 de um número local não é
+  cortado.
+- Testes passam de 36 para 56.
+
 ## 2.3.0
 
 - Adiciona validação real de WhatsApp via API configurável em

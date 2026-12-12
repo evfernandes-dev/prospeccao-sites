@@ -35,7 +35,7 @@ F5, F6 e F7. O CI está verde em Python 3.9, 3.12 e 3.13.
 | ID | Sev. | Achado | Arquivo |
 | --- | --- | --- | --- |
 | F1 | P0 | ~~CSV grava `instagram.com` como site; XLSX grava `Sem site`~~ **Corrigido na v2.1.2** | `planilha.py`, `csv_formatado.py`, `site_utils.py` |
-| F2 | P1 | `csv` novo não deduplica; lead repetido entra duas vezes | `planilha.py:175` |
+| F2 | P1 | ~~`csv` novo não deduplica; lead repetido entra duas vezes~~ **Corrigido na v2.4.0** (`deduplicar()` usada por `csv` e `csv-adicionar`) | `planilha.py:175` |
 | F3 | P1 | `% sem site funcional` ignora “Site sem HTTPS; não responsivo” | `csv_formatado.py:230` |
 | F4 | P1 | ~~`check_site` permite localhost/IP privado e redireciona para eles (SSRF)~~ **Corrigido na v2.1.2** | `check_site.py` |
 | F5 | P1 | Apóstrofo de proteção (`'=...`) fica visível no CSV | `planilha.py:46` |
@@ -49,7 +49,7 @@ F5, F6 e F7. O CI está verde em Python 3.9, 3.12 e 3.13.
 | F13 | P2 | Sem plugin/marketplace e demo | repo |
 | F14 | P2 | CI com warnings de Node.js 20 nas actions | `.github/workflows/ci.yml` |
 | F15 | P2 | LGPD é política textual; sem ferramenta de remoção/filtro | `SECURITY.md` |
-| F16 | P2 | Telefone é texto livre; dedupe só por dígitos | `planilha.py:217` |
+| F16 | P2 | ~~Telefone é texto livre; dedupe só por dígitos~~ **Corrigido na v2.4.0** (`chave_telefone()` ignora o DDI 55; não é E.164 completo) | `planilha.py:217` |
 
 ## Detalhes
 
