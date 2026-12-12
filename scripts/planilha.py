@@ -401,25 +401,33 @@ def principal():
     parser = argparse.ArgumentParser(description="Prospeccao de sites: CSV + XLSX colorido")
     sub = parser.add_subparsers(dest="comando", required=True)
 
-    csv_novo = sub.add_parser("csv", help="Cria CSV e XLSX colorido a partir do JSON")
+    def comum(sub_parser):
+        sub_parser.add_argument(
+            "--somente-sem-site",
+            action="store_true",
+            help="Mantem apenas as categorias quentes (sem site proprio)",
+        )
+        sub_parser.add_argument("--nao-abrir", action="store_true")
+        return sub_parser
+
+    csv_novo = comum(sub.add_parser("csv", help="Cria CSV e XLSX colorido a partir do JSON"))
     csv_novo.add_argument("saida")
     csv_novo.add_argument("dados")
     csv_novo.add_argument("--xlsx", default="")
-    csv_novo.add_argument("--nao-abrir", action="store_true")
     csv_novo.set_defaults(funcao=comando_csv)
 
-    formatar = sub.add_parser("formatar", help="Formata um CSV existente em XLSX colorido")
+    formatar = comum(sub.add_parser("formatar", help="Formata um CSV existente em XLSX colorido"))
     formatar.add_argument("entrada")
     formatar.add_argument("--saida", default="")
-    formatar.add_argument("--nao-abrir", action="store_true")
     formatar.set_defaults(funcao=comando_formatar)
 
-    csv_adicionar = sub.add_parser("csv-adicionar", help="Acrescenta leads a uma copia do CSV existente")
+    csv_adicionar = comum(
+        sub.add_parser("csv-adicionar", help="Acrescenta leads a uma copia do CSV existente")
+    )
     csv_adicionar.add_argument("entrada")
     csv_adicionar.add_argument("dados")
     csv_adicionar.add_argument("--saida", default="")
     csv_adicionar.add_argument("--xlsx", default="")
-    csv_adicionar.add_argument("--nao-abrir", action="store_true")
     csv_adicionar.set_defaults(funcao=comando_csv_adicionar)
 
     args = parser.parse_args()
