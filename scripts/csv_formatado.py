@@ -438,9 +438,9 @@ def abrir_arquivo(caminho):
         return False
 
 
-def formatar_csv(entrada, saida=None, abrir=True):
+def formatar_csv(entrada, saida=None, abrir=True, somente_sem_site=False):
     entrada = Path(entrada)
-    registros = ler_csv(entrada)
+    registros = ler_csv(entrada, somente_sem_site=somente_sem_site)
     if saida is None:
         saida = copia_disponivel(entrada.with_name(entrada.stem + " - formatado.xlsx"))
     else:
@@ -452,11 +452,18 @@ def formatar_csv(entrada, saida=None, abrir=True):
     gerar_xlsx(registros, saida)
     if abrir:
         abrir_arquivo(saida)
+    niveis = {nivel: 0 for nivel in ROTULO_OPORTUNIDADE}
+    for item in registros:
+        nivel = item.get("oportunidade")
+        if nivel in niveis:
+            niveis[nivel] += 1
     resumo = {
         "csv": str(entrada),
         "xlsx": str(saida),
         "leads": len(registros),
-        "sem_site": len(registros),
+        "quentes": niveis["quente"],
+        "mornos": niveis["morno"],
+        "frios": niveis["frio"],
         "whatsapp_validado": sum(
             1
             for item in registros
@@ -478,8 +485,18 @@ def principal():
     parser.add_argument("entrada", help="CSV de entrada")
     parser.add_argument("saida", nargs="?", help="XLSX de saida (opcional)")
     parser.add_argument("--nao-abrir", action="store_true", help="Nao abrir o XLSX no Excel")
+    parser.add_argument(
+        "--somente-sem-site",
+        action="store_true",
+        help="Mantem apenas as categorias quentes (sem site proprio)",
+    )
     args = parser.parse_args()
-    formatar_csv(args.entrada, args.saida, abrir=not args.nao_abrir)
+    formatar_csv(
+        args.entrada,
+        args.saida,
+        abrir=not args.nao_abrir,
+        somente_sem_site=args.somente_sem_site,
+    )
 
 
 if __name__ == "__main__":
