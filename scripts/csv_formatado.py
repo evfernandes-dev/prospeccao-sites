@@ -314,6 +314,14 @@ def estimar_linhas(texto, largura, tamanho_fonte):
     return max(1, math.ceil(len(str(texto)) / caracteres_por_linha))
 
 
+def _presenca_do_item(item):
+    """Presenca de um registro, respeitando a categoria quando ela já veio."""
+    categoria = item.get("presenca")
+    if categoria in ROTULOS:
+        return presenca_por_categoria(categoria, limpar(item.get("site")))
+    return classificar_presenca(item.get("site") or item.get("detalhe"))
+
+
 def gerar_xlsx(registros, saida):
     saida = Path(saida)
     wb = Workbook()
@@ -331,18 +339,29 @@ def gerar_xlsx(registros, saida):
     ws.row_dimensions[1].height = 22
 
     whatsapp_validado = 0
+    presencas = {}
     for indice, item in enumerate(registros, start=2):
         empresa = texto_seguro(item.get("empresa"))
         whatsapp = texto_seguro(item.get("whatsapp"))
-        localizacao = local_compacto(item.get("localizacao"))
+        localizacao = texto_seguro(local_compacto(item.get("localizacao")))
         evidencia = limpar(item.get("whatsapp_evidencia"))
         confirmado = whatsapp_confirmado(
             whatsapp, item.get("whatsapp_status"), evidencia
         )
         if confirmado:
             whatsapp_validado += 1
-        site = SEM_SITE
-        diagnostico = DIAGNOSTICO_SEM_SITE
+
+        presenca = _presenca_do_item(item)
+        diagnostico = limpar(item.get("diagnostico"))
+        categoria = presenca.categoria
+        presencas[categoria] = presencas.get(categoria, 0) + 1
+        rotulo = presenca.rotulo
+        detalhe = texto_seguro(
+            item.get("detalhe") or detalhe_do_lead(presenca, diagnostico)
+        )
+        nivel = item.get("oportunidade") or oportunidade_do_lead(presenca, diagnostico)
+        cor = CORES_OPORTUNIDADE.get(nivel, RED)
+        fill_nivel = PatternFill("solid", fgColor=cor)
 
         celula = ws.cell(row=indice, column=1, value=empresa)
         celula.font = Font(color="000000", size=9.5)
@@ -364,34 +383,41 @@ def gerar_xlsx(registros, saida):
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
 
-        celula = ws.cell(row=indice, column=4, value=site)
+        celula = ws.cell(row=indice, column=4, value=rotulo)
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
-        celula.fill = RED_FILL
+        celula.fill = fill_nivel
         celula.font = Font(color="FFFFFF", bold=True, size=9)
 
-        celula = ws.cell(row=indice, column=5, value=diagnostico)
+        celula = ws.cell(row=indice, column=5, value=detalhe)
         celula.alignment = Alignment(vertical="center", wrap_text=True)
         celula.border = BORDER
-        celula.fill = RED_FILL
+        celula.font = Font(color="000000", size=9)
+
+        celula = ws.cell(
+            row=indice, column=6, value=ROTULO_OPORTUNIDADE.get(nivel, "Quente")
+        )
+        celula.alignment = Alignment(horizontal="center", vertical="center")
+        celula.border = BORDER
+        celula.fill = fill_nivel
         celula.font = RED_FONT
 
         linhas = max(
             estimar_linhas(empresa, WIDTHS[0], 9.5),
             estimar_linhas(localizacao, WIDTHS[2], 9),
-            estimar_linhas(site, WIDTHS[3], 9),
-            estimar_linhas(diagnostico, WIDTHS[4], 9.5),
+            estimar_linhas(rotulo, WIDTHS[3], 9),
+            estimar_linhas(detalhe, WIDTHS[4], 9),
         )
         ws.row_dimensions[indice].height = min(64, max(24, linhas * 12 + 4))
 
     ultima = len(registros) + 1
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = "A1:E%d" % ultima
+    ws.auto_filter.ref = "A1:F%d" % ultima
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-    criar_resumo(wb, whatsapp_validado)
+    criar_resumo(wb, whatsapp_validado, presencas)
 
     saida.parent.mkdir(parents=True, exist_ok=True)
     wb.save(saida)
