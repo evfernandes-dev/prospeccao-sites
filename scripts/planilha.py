@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Gera e atualiza CSV de prospeccao somente de empresas sem site e XLSX colorido.
+"""Gera e atualiza CSV de prospeccao com presenca digital classificada e XLSX colorido.
 
 Uso:
-    python planilha.py csv saida.csv dados.json [--xlsx saida.xlsx] [--nao-abrir]
-    python planilha.py formatar entrada.csv [--saida saida.xlsx] [--nao-abrir]
-    python planilha.py csv-adicionar entrada.csv dados.json [--saida copia.csv] [--xlsx copia.xlsx] [--nao-abrir]
+    python planilha.py csv saida.csv dados.json [--xlsx saida.xlsx] [--somente-sem-site] [--nao-abrir]
+    python planilha.py formatar entrada.csv [--saida saida.xlsx] [--somente-sem-site] [--nao-abrir]
+    python planilha.py csv-adicionar entrada.csv dados.json [--saida copia.csv] [--xlsx copia.xlsx] [--somente-sem-site] [--nao-abrir]
 
 Regras:
-- A skill aceita somente leads sem site proprio; quem tem site e descartado.
-- O Site sai sempre como "SEM SITE" e o Diagnostico como "Sem site".
+- Cada lead e classificado pela presenca digital: sem site, so rede social, so
+  agregador, so link na bio, so WhatsApp, so perfil Google, site em construtor
+  gratis ou site proprio.
+- A Oportunidade sai da categoria: quente (nao tem site proprio), morno (pagina
+  fraca ou site proprio com defeito) e frio (site proprio saudavel).
+- `--somente-sem-site` mantem apenas as categorias quentes, que e o
+  comportamento das versoes 2.2 a 2.4.
 - A evidencia de WhatsApp fica interna: vale para validar e pintar de verde,
   mas nao vira coluna no CSV/XLSX.
 - O CSV e o arquivo de dados, sem cor.
@@ -25,14 +30,25 @@ import unicodedata
 from pathlib import Path
 
 from site_utils import (
-    DIAGNOSTICO_SEM_SITE,
-    SEM_SITE,
-    extrair_dominio,
+    CATEGORIAS_SEM_SITE,
+    ROTULO_OPORTUNIDADE,
+    ROTULOS,
+    classificar_presenca,
+    detalhe_do_lead,
     normalizar_status_whatsapp,
+    oportunidade_do_lead,
+    proteger_csv,
     whatsapp_confirmado,
 )
 
-CSV_HEADERS = ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"]
+CSV_HEADERS = [
+    "Empresa",
+    "WhatsApp",
+    "Localização",
+    "Presença",
+    "Detalhe",
+    "Oportunidade",
+]
 
 
 def normalizar_chave(texto):
@@ -49,27 +65,8 @@ def limpar(valor):
 
 
 def texto_seguro(valor):
-    texto = limpar(valor)
-    if texto.startswith("="):
-        texto = "'" + texto
-    return texto
-
-
-def proteger_csv(valor):
-    texto = limpar(valor)
-    if not texto:
-        return ""
-    primeiro = texto[0]
-    if primeiro in ("=", "@", "\t", "\r", "\n"):
-        return "'" + texto
-    if primeiro == "+":
-        digitos = sum(1 for caractere in texto if caractere.isdigit())
-        if texto.count("+") == 1 and digitos >= 8 and re.fullmatch(r"\+\d[\d\s()./-]*", texto):
-            return texto
-        return "'" + texto
-    if primeiro == "-":
-        return "'" + texto
-    return texto
+    """Mesma proteção aplicada no CSV. Chamar duas vezes não muda o resultado."""
+    return proteger_csv(valor)
 
 
 def apenas_digitos(valor):
@@ -88,6 +85,76 @@ def whatsapp_validado(registros):
     )
 
 
+def rotulo_presenca(registro):
+    categoria = registro.get("presenca") or "sem_presenca"
+    return registro.get("rotulo") or ROTULOS.get(categoria, ROTULOS["sem_presenca"])
+
+
+def rotulo_oportunidade(registro):
+    return ROTULO_OPORTUNIDADE.get(registro.get("oportunidade"), "Quente")
+
+
+def contar_oportunidades(registros):
+    """Quantos leads em cada nivel, para o resumo dizer algo de verdade."""
+    contagem = {nivel: 0 for nivel in ROTULO_OPORTUNIDADE}
+    for registro in registros:
+        nivel = registro.get("oportunidade")
+        if nivel in contagem:
+            contagem[nivel] += 1
+    return contagem
+
+
+def contar_presencas(registros):
+    contagem = {}
+    for registro in registros:
+        categoria = registro.get("presenca") or "sem_presenca"
+        contagem[categoria] = contagem.get(categoria, 0) + 1
+    return contagem
+
+
+
+
+def chave_telefone(valor):
+    """Só os dígitos, sem o DDI 55, para "81 9..." e "+55 81 9..." baterem.
+
+    O DDI só é removido quando o que sobra tem tamanho de telefone com DDD
+    (10 ou 11 dígitos), para não cortar o DDD 55 de um número local.
+    """
+    digitos = apenas_digitos(valor)
+    if digitos.startswith("55") and len(digitos) in (12, 13):
+        return digitos[2:]
+    return digitos
+
+
+def chave_lead(registro):
+    """Chave de duplicidade: nome + telefone, ou nome + local sem telefone.
+
+    Sem telefone o lead ficava fora da dedupe. Usar o local no lugar do
+    telefone evita a linha repetida sem juntar duas lojas de mesmo nome em
+    cidades diferentes.
+    """
+    nome = normalizar_chave(registro.get("empresa"))
+    telefone = chave_telefone(registro.get("whatsapp"))
+    if telefone:
+        return nome, telefone
+    return nome, normalizar_chave(registro.get("localizacao"))
+
+
+def deduplicar(novos, existentes=None):
+    """Junta `novos` em `existentes` ignorando repetidos. Devolve a lista e as contagens."""
+    lista = list(existentes or [])
+    vistos = {chave_lead(registro) for registro in lista}
+    adicionadas = 0
+    ignoradas = 0
+    for registro in novos:
+        chave = chave_lead(registro)
+        if chave in vistos:
+            ignoradas += 1
+            continue
+        vistos.add(chave)
+        lista.append(registro)
+        adicionadas += 1
+    return lista, adicionadas, ignoradas
 
 
 def copia_disponivel(saida):
