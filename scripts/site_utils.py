@@ -302,6 +302,22 @@ def normalizar_status_whatsapp(valor):
     return "nao_verificado"
 
 
+def evidencia_whatsapp_valida(evidencia):
+    """True só quando a evidência cita um link de WhatsApp ou diz "WhatsApp".
+
+    Texto livre qualquer ("achei no Instagram") não pinta a célula de verde:
+    sem API configurada, a cor verde é a única prova que o usuário tem.
+    """
+    texto = limpar(evidencia).lower()
+    if not texto:
+        return False
+    if NEGACAO_WHATSAPP.search(texto):
+        return False
+    if any(link in texto for link in LINKS_WHATSAPP):
+        return True
+    return "whatsapp" in normalizar_chave(texto).replace(" ", "")
+
+
 def whatsapp_confirmado(whatsapp, status="", evidencia=""):
     if not limpar(whatsapp):
         return False
