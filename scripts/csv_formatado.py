@@ -261,9 +261,11 @@ def criar_resumo(wb, whatsapp_validado, presencas=None):
 
     linhas = [
         (3, "Total de leads", "=COUNTA(Leads!A:A)-1", "0"),
-        (4, "Leads sem site", '=COUNTIF(Leads!D:D,"SEM SITE")', "0"),
-        (5, "WhatsApp com evidência pública", whatsapp_validado, "0"),
-        (6, "% sem site", "=IF(B3=0,0,B4/B3)", "0.0%"),
+        (4, "Quentes (sem site próprio)", '=COUNTIF(Leads!F:F,"Quente")', "0"),
+        (5, "Mornos (site fraco ou com defeito)", '=COUNTIF(Leads!F:F,"Morno")', "0"),
+        (6, "Frios (site próprio saudável)", '=COUNTIF(Leads!F:F,"Frio")', "0"),
+        (7, "WhatsApp validado", whatsapp_validado, "0"),
+        (8, "% quentes", "=IF(B3=0,0,B4/B3)", "0.0%"),
     ]
     for linha, rotulo, formula, formato in linhas:
         ws.cell(row=linha, column=1, value=rotulo).font = Font(color="404040")
@@ -272,14 +274,36 @@ def criar_resumo(wb, whatsapp_validado, presencas=None):
         celula.font = Font(bold=True, color="404040")
         celula.alignment = Alignment(horizontal="center")
 
-    ws["A8"] = (
-        "Retrato de %s. Apenas leads sem site próprio. "
-        "Evidência de WhatsApp é pública, não confirmação oficial."
-        % date.today().strftime("%d/%m/%Y")
+    proxima = 10
+    if presencas:
+        ws.cell(row=proxima, column=1, value="Presença digital").font = Font(
+            bold=True, color="404040"
+        )
+        proxima += 1
+        for categoria, total in sorted(presencas.items(), key=lambda par: -par[1]):
+            ws.cell(row=proxima, column=1, value=ROTULOS.get(categoria, categoria)).font = Font(
+                color="404040", size=9.5
+            )
+            celula = ws.cell(row=proxima, column=2, value=total)
+            celula.font = Font(color="404040", size=9.5)
+            celula.alignment = Alignment(horizontal="center")
+            proxima += 1
+        proxima += 1
+
+    nota = ws.cell(
+        row=proxima,
+        column=1,
+        value=(
+            "Retrato de %s. A categoria é derivada do domínio encontrado. "
+            '"Sem site" é a única categoria que depende de confirmação externa '
+            "(Google Maps e busca web). Evidência de WhatsApp é pública, não "
+            "confirmação oficial." % date.today().strftime("%d/%m/%Y")
+        ),
     )
-    ws["A8"].font = Font(size=9, italic=True, color="7F7F7F")
-    ws.merge_cells("A8:B8")
-    ws["A8"].alignment = Alignment(wrap_text=True, vertical="top")
+    nota.font = Font(size=9, italic=True, color="7F7F7F")
+    ws.merge_cells(start_row=proxima, start_column=1, end_row=proxima, end_column=2)
+    nota.alignment = Alignment(wrap_text=True, vertical="top")
+    ws.row_dimensions[proxima].height = 48
 
 
 def estimar_linhas(texto, largura, tamanho_fonte):
