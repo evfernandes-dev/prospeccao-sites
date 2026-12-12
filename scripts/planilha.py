@@ -269,8 +269,9 @@ def escrever_csv(registros, caminho):
                     proteger_csv(registro["empresa"]),
                     proteger_csv(registro["whatsapp"]),
                     proteger_csv(registro["localizacao"]),
-                    proteger_csv(SEM_SITE),
-                    proteger_csv(DIAGNOSTICO_SEM_SITE),
+                    proteger_csv(rotulo_presenca(registro)),
+                    proteger_csv(registro.get("detalhe")),
+                    proteger_csv(rotulo_oportunidade(registro)),
                 ]
             )
 
