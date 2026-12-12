@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Formata um CSV de empresas sem site em um XLSX compacto e colorido.
+"""Formata um CSV de prospeccao em um XLSX compacto e colorido.
 
 Uso:
-    python csv_formatado.py entrada.csv [saida.xlsx] [--nao-abrir]
+    python csv_formatado.py entrada.csv [saida.xlsx] [--somente-sem-site] [--nao-abrir]
 
 Regras de cor:
 - Cabecalho preto com letra branca.
-- WhatsApp com evidencia publica: verde forte.
-- WhatsApp sem evidencia: normal.
-- Site sempre "SEM SITE" e Diagnostico "Sem site", em vermelho forte.
+- WhatsApp confirmado ou com evidencia publica: verde forte.
+- WhatsApp sem confirmacao: normal.
+- Presenca e Oportunidade pintadas pelo nivel: quente vermelho, morno ambar,
+  frio cinza.
 - Nao existe coluna de evidencia na saida; ela so valida o WhatsApp.
 """
 
@@ -25,10 +26,15 @@ from datetime import date
 from pathlib import Path
 
 from site_utils import (
-    DIAGNOSTICO_SEM_SITE,
-    SEM_SITE,
-    extrair_dominio,
+    CATEGORIAS_SEM_SITE,
+    ROTULO_OPORTUNIDADE,
+    ROTULOS,
+    classificar_presenca,
+    presenca_por_categoria,
+    detalhe_do_lead,
     normalizar_status_whatsapp,
+    oportunidade_do_lead,
+    proteger_csv,
     whatsapp_confirmado,
 )
 
@@ -39,12 +45,21 @@ try:
 except ImportError:
     raise SystemExit("Instale a dependencia: pip install openpyxl")
 
-HEADERS = ["Empresa", "WhatsApp", "Localização", "Site", "Diagnóstico"]
-WIDTHS = [27, 17, 26, 24, 16]
+HEADERS = [
+    "Empresa",
+    "WhatsApp",
+    "Localização",
+    "Presença",
+    "Detalhe",
+    "Oportunidade",
+]
+WIDTHS = [27, 17, 24, 22, 26, 13]
 
 BLACK = "000000"
 GREEN = "00B050"
 RED = "C00000"
+AMBER = "ED7D31"
+GRAY = "A6A6A6"
 HEADER_FONT = Font(color="FFFFFF", bold=True, size=10)
 GREEN_FILL = PatternFill("solid", fgColor=GREEN)
 GREEN_FONT = Font(color="FFFFFF", bold=True, size=9.5)
@@ -52,6 +67,9 @@ RED_FILL = PatternFill("solid", fgColor=RED)
 RED_FONT = Font(color="FFFFFF", bold=True, size=9.5)
 THIN = Side(style="thin", color="D9D9D9")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
+
+# Vermelho = quente, o lead que compra site. Ambar = refacao. Cinza = frio.
+CORES_OPORTUNIDADE = {"quente": RED, "morno": AMBER, "frio": GRAY}
 
 ALIASES = {
     "empresa": {"empresa", "nome", "nome fantasia", "nome fantasia empresa", "cliente"},
@@ -65,6 +83,9 @@ ALIASES = {
         "status",
     },
     "localizacao": {"localizacao", "local", "endereco", "cidade", "bairro"},
+    "presenca": {"presenca", "presenca digital", "categoria", "tipo de site"},
+    "detalhe": {"detalhe", "detalhes"},
+    "oportunidade": {"oportunidade", "temperatura", "prioridade"},
     "evidencia": {
         "evidencia",
         "evidencia whatsapp",
