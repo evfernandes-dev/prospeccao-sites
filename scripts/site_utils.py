@@ -193,20 +193,100 @@ def limpar(valor):
     return str(valor).strip()
 
 
-def extrair_dominio(site):
+def _hosts(texto):
+    """Pares (host, confiavel) achados no texto, na ordem, sem "www.".
+
+    `confiavel` diz se o host pode virar um domínio próprio por conta própria:
+    com "https://"/"www." na frente, ou com TLD conhecido. Sem isso, uma frase
+    como "Instagram padaria.oficial" inventaria um domínio e descartaria um
+    lead válido. A trava não vale para domínio de família conhecida, que é
+    reconhecido pelo nome e não precisa de aval do TLD.
+    """
+    for achado in PADRAO_HOST.finditer(texto):
+        host = re.sub(r"^www\.", "", achado.group("host").lower().rstrip("."))
+        confiavel = bool(achado.group("prefixo")) or achado.group("tld").lower() in TLDS_CONHECIDOS
+        yield host, confiavel
+
+
+def _familia(dominio):
+    """Nome da família do domínio, ou None quando é domínio próprio."""
+    for categoria, dominios in FAMILIAS.items():
+        for alvo in dominios:
+            if dominio == alvo or dominio.endswith("." + alvo):
+                return categoria
+    return None
+
+
+def _presenca(categoria, dominio):
+    return Presenca(
+        categoria=categoria,
+        dominio=dominio,
+        rotulo=ROTULOS[categoria],
+        oportunidade=OPORTUNIDADES[categoria],
+    )
+
+
+def presenca_por_categoria(categoria, dominio=""):
+    """Presenca montada a partir de uma categoria ja conhecida (lida de um CSV)."""
+    if categoria not in ROTULOS:
+        categoria = "sem_presenca"
+    return _presenca(categoria, dominio)
+
+
+def classificar_presenca(site):
+    """Classifica o campo Site em uma das famílias de presença digital.
+
+    Um domínio próprio em qualquer posição do texto ganha de tudo: é o sinal
+    mais forte. Sem domínio próprio, vale a primeira família reconhecida.
+    """
     texto = limpar(site)
     if not texto or normalizar_chave(texto) in VALORES_SEM_SITE:
+        return _presenca("sem_presenca", "")
+    familias = []
+    for dominio, confiavel in _hosts(texto):
+        categoria = _familia(dominio)
+        if categoria is None:
+            if confiavel:
+                return _presenca("site_proprio", dominio)
+            continue
+        familias.append((categoria, dominio))
+    if not familias:
+        return _presenca("sem_presenca", "")
+    categoria, dominio = familias[0]
+    return _presenca(categoria, dominio)
+
+
+def oportunidade_do_lead(presenca, diagnostico=""):
+    """Oportunidade da categoria, esquentada quando o site próprio tem defeito.
+
+    Site próprio fora do ar, sem HTTPS, não responsivo ou com SSL inválido é
+    lead de refação, não lead frio. O diagnóstico vem do check_site.py.
+    """
+    if presenca.categoria == "site_proprio" and limpar(diagnostico):
+        return "morno"
+    return presenca.oportunidade
+
+
+def detalhe_do_lead(presenca, diagnostico=""):
+    """O que explica a categoria: o defeito do site, ou o domínio achado."""
+    diagnostico = limpar(diagnostico)
+    if presenca.categoria == "site_proprio" and diagnostico:
+        return diagnostico
+    if presenca.dominio:
+        return presenca.dominio
+    return diagnostico
+
+
+def extrair_dominio(site):
+    """Domínio próprio do negócio, ou "" quando ele não tem um.
+
+    Construtor grátis conta como domínio para esta função: há uma página, ainda
+    que em subdomínio de terceiro.
+    """
+    presenca = classificar_presenca(site)
+    if presenca.categoria in CATEGORIAS_SEM_SITE:
         return ""
-    texto = re.sub(r"^[a-z]+://", "", texto, flags=re.IGNORECASE)
-    texto = re.sub(r"^www\.", "", texto, flags=re.IGNORECASE)
-    texto = re.split(r"[/?#]", texto, maxsplit=1)[0].strip().rstrip(".")
-    if "." not in texto or " " in texto:
-        return ""
-    texto = texto.lower()
-    for dominio in SITES_NAO_PROPRIOS:
-        if texto == dominio or texto.endswith("." + dominio):
-            return ""
-    return texto
+    return presenca.dominio
 
 
 def tem_site_proprio(site):
