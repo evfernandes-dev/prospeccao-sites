@@ -111,10 +111,8 @@ def limpar(valor):
 
 
 def texto_seguro(valor):
-    texto = limpar(valor)
-    if texto.startswith("="):
-        texto = "'" + texto
-    return texto
+    """Mesma proteção do CSV, para o XLSX mostrar exatamente o mesmo texto."""
+    return proteger_csv(valor)
 
 
 def local_compacto(texto):
@@ -166,7 +164,27 @@ def mapear_cabecalho(linha):
     return mapa
 
 
-def ler_csv(caminho):
+ROTULO_PARA_CATEGORIA = {
+    normalizar_chave(rotulo): categoria for categoria, rotulo in ROTULOS.items()
+}
+
+
+def presenca_da_linha(site, detalhe, rotulo):
+    """Presenca de uma linha de CSV, nova (Presença/Detalhe) ou antiga (Site).
+
+    O domínio pode estar na coluna Site de um CSV antigo ou na coluna Detalhe
+    de um CSV novo. Quando nenhuma das duas tem domínio, vale o rótulo escrito.
+    """
+    presenca = classificar_presenca(site or detalhe)
+    if presenca.categoria != "sem_presenca":
+        return presenca
+    categoria = ROTULO_PARA_CATEGORIA.get(normalizar_chave(rotulo))
+    if categoria:
+        return presenca_por_categoria(categoria)
+    return presenca
+
+
+def ler_csv(caminho, somente_sem_site=False):
     caminho = Path(caminho)
     if not caminho.is_file():
         raise SystemExit("CSV nao encontrado: %s" % caminho)
@@ -204,8 +222,13 @@ def ler_csv(caminho):
         empresa = texto_seguro(valor("empresa"))
         if not empresa:
             continue
-        if extrair_dominio(valor("site")):
+        detalhe = valor("detalhe")
+        presenca = presenca_da_linha(valor("site"), detalhe, valor("presenca"))
+        if somente_sem_site and presenca.categoria not in CATEGORIAS_SEM_SITE:
             continue
+        diagnostico = valor("diagnostico")
+        if normalizar_chave(diagnostico) in {"sem site", "sem site proprio"}:
+            diagnostico = ""
         registros.append(
             {
                 "empresa": empresa,
@@ -213,16 +236,21 @@ def ler_csv(caminho):
                 "whatsapp_status": normalizar_status_whatsapp(valor("whatsapp_status")),
                 "localizacao": texto_seguro(valor("localizacao")),
                 "whatsapp_evidencia": texto_seguro(valor("evidencia")),
-                "site": "",
-                "diagnostico": DIAGNOSTICO_SEM_SITE,
+                "site": presenca.dominio,
+                "presenca": presenca.categoria,
+                "rotulo": presenca.rotulo,
+                "detalhe": texto_seguro(detalhe or detalhe_do_lead(presenca, diagnostico)),
+                "oportunidade": oportunidade_do_lead(presenca, diagnostico),
+                "diagnostico": diagnostico,
             }
         )
     if not registros:
-        raise SystemExit("Nenhuma linha sem site proprio encontrada no CSV.")
+        raise SystemExit("Nenhuma linha aproveitavel encontrada no CSV.")
     return registros
 
 
-def criar_resumo(wb, whatsapp_validado):
+def criar_resumo(wb, whatsapp_validado, presencas=None):
+    """Resumo com distribuição real. Nada aqui é 100% por construção."""
     ws = wb.create_sheet("Resumo")
     ws.sheet_view.showGridLines = False
     ws.column_dimensions["A"].width = 34
