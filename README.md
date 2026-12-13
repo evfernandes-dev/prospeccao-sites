@@ -175,7 +175,10 @@ categoria é derivada da coluna Site.
 
 ### CSV
 
-6 colunas, separadas por `;`:
+O CSV e o XLSX mantêm as seis colunas abaixo. Quando o JSON validado contém
+algum `whatsapp_nome`, a coluna **Nome WhatsApp** aparece no fim. Para vários
+telefones ou uma variante, o número confirmado aparece junto do nome.
+O CSV usa `;` como separador.
 
 | Empresa | WhatsApp | Localização | Presença | Detalhe | Oportunidade |
 | --- | --- | --- | --- | --- | --- |
@@ -229,6 +232,11 @@ Já está configurado como variável de ambiente permanente do Windows
 (`WHATSAPP_CHECK_API_URL`, `WHATSAPP_CHECK_API_TOKEN`,
 `WHATSAPP_CHECK_API_METHOD=POST`), então não precisa fazer nada: todo
 `validar-whatsapp` já usa esse validador automaticamente.
+
+O validador pode devolver um nome comercial ou de perfil. Consulte
+`whatsapp_nome`, `whatsapp_nome_fonte` e `whatsapp_conta` no JSON validado.
+Um nome ausente não altera a validação. Um nome disponível não comprova
+titularidade e pode estar desatualizado.
 
 - `whatsapp: true` → verde.
 - `whatsapp: false` → sem cor.

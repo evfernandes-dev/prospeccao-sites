@@ -74,6 +74,7 @@ CORES_OPORTUNIDADE = {"quente": RED, "morno": AMBER, "frio": GRAY}
 
 ALIASES = {
     "empresa": {"empresa", "nome", "nome fantasia", "nome fantasia empresa", "cliente"},
+    "whatsapp_nome": {"nome whatsapp", "whatsapp nome"},
     "whatsapp": {"whatsapp", "telefone", "celular", "fone", "tel", "telefone whatsapp"},
     "whatsapp_status": {
         "whatsapp status",
@@ -239,6 +240,7 @@ def ler_csv(caminho, somente_sem_site=False):
             {
                 "empresa": empresa,
                 "whatsapp": texto_seguro(valor("whatsapp")),
+                "whatsapp_nome": texto_seguro(valor("whatsapp_nome")),
                 "whatsapp_status": normalizar_status_whatsapp(valor("whatsapp_status")),
                 "localizacao": texto_seguro(valor("localizacao")),
                 "whatsapp_evidencia": texto_seguro(valor("evidencia")),
@@ -336,13 +338,16 @@ def gerar_xlsx(registros, saida):
     ws.title = "Leads"
     ws.sheet_view.showGridLines = False
 
-    for coluna, titulo in enumerate(HEADERS, start=1):
+    incluir_nome = any(r.get("whatsapp_nome") for r in registros)
+    titulos = HEADERS + (["Nome WhatsApp"] if incluir_nome else [])
+    larguras = WIDTHS + ([26] if incluir_nome else [])
+    for coluna, titulo in enumerate(titulos, start=1):
         celula = ws.cell(row=1, column=coluna, value=titulo)
         celula.fill = PatternFill("solid", fgColor=BLACK)
         celula.font = HEADER_FONT
         celula.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         celula.border = BORDER
-        ws.column_dimensions[get_column_letter(coluna)].width = WIDTHS[coluna - 1]
+        ws.column_dimensions[get_column_letter(coluna)].width = larguras[coluna - 1]
     ws.row_dimensions[1].height = 22
 
     whatsapp_validado = 0
@@ -409,7 +414,15 @@ def gerar_xlsx(registros, saida):
         celula.fill = fill_nivel
         celula.font = RED_FONT
 
+        nome = texto_seguro(item.get("whatsapp_nome"))
+        if incluir_nome:
+            celula = ws.cell(row=indice, column=7, value=nome)
+            celula.font = Font(color="000000", size=9)
+            celula.alignment = Alignment(vertical="center", wrap_text=True)
+            celula.border = BORDER
+
         linhas = max(
+            estimar_linhas(nome, larguras[6], 9) if incluir_nome else 1,
             estimar_linhas(empresa, WIDTHS[0], 9.5),
             estimar_linhas(localizacao, WIDTHS[2], 9),
             estimar_linhas(rotulo, WIDTHS[3], 9),
@@ -419,7 +432,7 @@ def gerar_xlsx(registros, saida):
 
     ultima = len(registros) + 1
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = "A1:F%d" % ultima
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(titulos))}{ultima}"
     ws.page_setup.orientation = "landscape"
     ws.page_setup.fitToWidth = 1
     ws.sheet_properties.pageSetUpPr.fitToPage = True
