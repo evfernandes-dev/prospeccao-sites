@@ -445,6 +445,10 @@ curl -sS https://validador-parabola.fly.dev/health
 Espere `"connected": true` (sessão pareada e online). Com `connected: false`
 a validação falha mesmo com as env vars certas — repareie o QR.
 
+**Segurança:** nunca grave `VALIDATOR_KEY` / `WHATSAPP_CHECK_API_TOKEN` em
+arquivo versionado neste repositório. Ele fica só em env var local ou secret
+do Fly.io.
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
