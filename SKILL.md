@@ -400,6 +400,10 @@ O Google Maps é a fonte prioritária para descobrir negócios e conferir o camp
 Site. Ele não substitui a busca web nem confirma WhatsApp. Veja
 `references/google-maps.md`.
 
+## Backend configurado: validador-parabola
+
+Repositório: [evfernandes-dev/validador-parabola](https://github.com/evfernandes-dev/validador-parabola).
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
