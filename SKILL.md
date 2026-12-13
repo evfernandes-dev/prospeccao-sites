@@ -416,6 +416,11 @@ em `account_mismatch`, a variante correta do número em `account`.
 9º dígito devolvida em `account` antes de desistir. Nenhum ajuste extra é
 necessário no script.
 
+### Como ligar o backend
+
+1. App já implantado no Fly.io (`fly launch` / `fly deploy` a partir do
+   repositório `validador-parabola`).
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
