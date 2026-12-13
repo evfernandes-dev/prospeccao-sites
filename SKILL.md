@@ -404,6 +404,10 @@ Site. Ele não substitui a busca web nem confirma WhatsApp. Veja
 
 Repositório: [evfernandes-dev/validador-parabola](https://github.com/evfernandes-dev/validador-parabola).
 
+API HTTP própria em Go, usa [whatsmeow](https://github.com/tulir/whatsmeow)
+(integração não oficial) sobre uma sessão dedicada do WhatsApp, pareada uma
+vez por QR Code. Hospedada no Fly.io, app `validador-parabola`.
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
