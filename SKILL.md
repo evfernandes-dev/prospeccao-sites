@@ -408,6 +408,10 @@ API HTTP própria em Go, usa [whatsmeow](https://github.com/tulir/whatsmeow)
 (integração não oficial) sobre uma sessão dedicada do WhatsApp, pareada uma
 vez por QR Code. Hospedada no Fly.io, app `validador-parabola`.
 
+Endpoint usado por esta skill: `POST /v1/validate`. Corpo
+`{"phone": "<DDI+numero>"}`. Resposta traz `exists` (`true`/`false`/`null`) e,
+em `account_mismatch`, a variante correta do número em `account`.
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
