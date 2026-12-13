@@ -4,6 +4,10 @@
 
 **Documenta o backend configurado para validação de WhatsApp.**
 
+- `SKILL.md` ganha a seção "Backend configurado: validador-parabola" com
+  passo a passo de deploy, pareamento por QR, secret `VALIDATOR_KEY` e as
+  três env vars (`WHATSAPP_CHECK_API_URL`, `_METHOD`, `_TOKEN`).
+
 ## 2.5.2
 
 **Validação de WhatsApp simples e automática em lote.**
