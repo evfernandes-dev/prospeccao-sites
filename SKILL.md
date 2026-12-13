@@ -422,6 +422,10 @@ necessário no script.
    repositório `validador-parabola`).
 2. Pareie a sessão dedicada do WhatsApp escaneando o QR Code exibido no log
    do app (uma vez só; a sessão fica salva no volume do whatsmeow).
+3. Pegue o valor do secret `VALIDATOR_KEY` que você definiu no deploy
+   (`fly secrets set VALIDATOR_KEY=...`). O Fly não deixa ler o valor de
+   volta — se perdeu, gere um novo e rode `fly secrets set` de novo; isso só
+   reinicia o app, não derruba a sessão pareada.
 
 ## Validação do WhatsApp
 
