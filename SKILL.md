@@ -420,6 +420,8 @@ necessário no script.
 
 1. App já implantado no Fly.io (`fly launch` / `fly deploy` a partir do
    repositório `validador-parabola`).
+2. Pareie a sessão dedicada do WhatsApp escaneando o QR Code exibido no log
+   do app (uma vez só; a sessão fica salva no volume do whatsmeow).
 
 ## Validação do WhatsApp
 
