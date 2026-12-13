@@ -305,6 +305,37 @@ Use `--saida` e `--xlsx` para escolher os nomes.
 - Lembre que os arquivos são um retrato da data e que a evidência de WhatsApp é
   pública, não confirmação oficial.
 
+### 8. Importar para Google Sheets (quando pedido)
+
+**Regra obrigatória, sem exceção.** Se o pedido for para importar/adicionar os
+leads numa aba do Google Sheets (e não só gerar CSV/XLSX locais), o resultado
+tem que sair **exatamente** no formato abaixo — nunca uma versão sem cor ou
+sem link, mesmo que o pedido não mencione isso explicitamente:
+
+- **WhatsApp sempre validado antes de escrever na planilha** — rode
+  `planilha.py validar-whatsapp` (passo 3) e use o `whatsapp_status` resultante.
+  Nunca escreva o lote sem essa validação.
+- **Links clicáveis obrigatórios**: WhatsApp (coluna B) e Detalhe (coluna E),
+  quando é domínio/perfil, viram fórmula `=HYPERLINK("https://...";"texto
+  exibido")`. WhatsApp aponta para `https://wa.me/<DDI+DDD+numero>` (só
+  quando há um único número, sem `/`; múltiplos números ficam em texto puro).
+  Detalhe aponta para `https://<dominio>` sempre que o valor tiver um `.` e não
+  for `não confirmado` ou um texto de diagnóstico (ex.: "não responsivo").
+  Escreva via `spreadsheets.values.update` com `valueInputOption=USER_ENTERED`
+  (ou equivalente) para a fórmula virar link de verdade, não texto cru.
+- **Cores obrigatórias, idênticas ao XLSX** (`csv_formatado.py`): cabeçalho da
+  linha de título preto (`#000000`) com letra branca negrito; coluna WhatsApp
+  verde (`#00B050`) com letra branca negrito só quando `whatsapp_status` for
+  `whatsapp`; colunas Presença e Detalhe/Oportunidade pintadas pelo nível —
+  vermelho `#C00000` quente, âmbar `#ED7D31` morno, cinza `#A6A6A6` frio — com
+  letra branca negrito. Aplique via `spreadsheets.batchUpdate` com
+  `repeatCell`/`userEnteredFormat`.
+- **Nunca sobrescreva linhas existentes da aba.** Escreva a partir da linha
+  indicada pelo usuário (ou do final da aba) e nunca pinte/edite o que já
+  existia antes do bloco novo.
+- O CSV e o XLSX locais continuam sendo gerados do mesmo jeito (passo 6); a
+  importação para o Sheets é um passo a mais, não um substituto.
+
 ## Os arquivos
 
 ### CSV
