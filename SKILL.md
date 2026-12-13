@@ -152,6 +152,10 @@ Campos por empresa:
 
 ### 3. Validar WhatsApp
 
+Backend configurado: **validador-parabola** (API própria, Go + whatsmeow,
+hospedada no Fly.io). Veja a configuração completa em
+[Backend configurado: validador-parabola](#backend-configurado-validador-parabola).
+
 A validação roda em lote, com três fontes em cascata: API configurada, Green
 API (2 variáveis) e evidência pública. Durante a pesquisa, sempre que a página
 do negócio mostrar `wa.me`, `api.whatsapp.com`, botão ou texto explícito de
