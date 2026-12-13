@@ -436,6 +436,15 @@ necessário no script.
 | `WHATSAPP_CHECK_API_METHOD` | `POST` |
 | `WHATSAPP_CHECK_API_TOKEN` | o `VALIDATOR_KEY` do passo 3 |
 
+5. Confirme antes de rodar a skill:
+
+```bash
+curl -sS https://validador-parabola.fly.dev/health
+```
+
+Espere `"connected": true` (sessão pareada e online). Com `connected: false`
+a validação falha mesmo com as env vars certas — repareie o QR.
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
