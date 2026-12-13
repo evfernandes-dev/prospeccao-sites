@@ -412,6 +412,10 @@ Endpoint usado por esta skill: `POST /v1/validate`. Corpo
 `{"phone": "<DDI+numero>"}`. Resposta traz `exists` (`true`/`false`/`null`) e,
 em `account_mismatch`, a variante correta do número em `account`.
 
+`check_whatsapp.py` já trata `account_mismatch` sozinho: tenta a variante do
+9º dígito devolvida em `account` antes de desistir. Nenhum ajuste extra é
+necessário no script.
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
