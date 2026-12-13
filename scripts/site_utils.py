@@ -36,6 +36,7 @@ FAMILIAS = {
     "agregador": {
         "ifood.com.br",
         "doctoralia.com.br",
+        "doctoranytime.com.br",
         "rappi.com.br",
         "99food.com.br",
         "aiqfome.com",
@@ -56,6 +57,7 @@ FAMILIAS = {
         "beacons.ai",
         "contate.me",
         "bit.ly",
+        "keepo.io",
     },
     "contato_whatsapp": {
         "wa.me",
@@ -83,6 +85,7 @@ FAMILIAS = {
         "lojaintegrada.com.br",
         "mercadoshops.com.br",
         "catalogo.nuvemshop.com.br",
+        "netlify.app",
     },
 }
 
