@@ -148,6 +148,19 @@ Saída: `leads - atualizada.csv` + `leads - atualizada.xlsx`.
 O arquivo original **nunca é alterado**. Duplicadas (mesmo nome + telefone)
 são ignoradas.
 
+## Importar direto numa planilha do Google Sheets
+
+Peça assim:
+
+```text
+Prospecte [segmento] em [cidade/estado], [quantidade] leads, e importe na aba
+[nome da aba] da planilha [link do Google Sheets] a partir da linha [N].
+```
+
+O agente pesquisa, classifica, valida o WhatsApp e escreve na aba pedida com
+WhatsApp e domínio como **link clicável** e as mesmas cores do XLSX — sem
+apagar o que já existe antes da linha indicada.
+
 ## Só formatar um CSV existente
 
 ```bash
