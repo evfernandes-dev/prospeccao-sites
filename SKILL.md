@@ -456,7 +456,8 @@ conta; o `wa.me` abre a página para qualquer número. A skill usa três fontes,
 nesta ordem:
 
 1. **API de verificação** configurada em `WHATSAPP_CHECK_API_URL` (e, se
-   precisar, `WHATSAPP_CHECK_API_TOKEN` / `WHATSAPP_CHECK_API_KEY`).
+   precisar, `WHATSAPP_CHECK_API_TOKEN` / `WHATSAPP_CHECK_API_KEY`). Backend
+   recomendado: `validador-parabola` (setup acima).
 2. **Green API nativa, sem adaptador**: `GREEN_API_INSTANCE_ID` +
    `GREEN_API_TOKEN`. O script chama
    `POST /waInstance{id}/checkWhatsapp/{token}` com `{"phoneNumber": ...}`.
