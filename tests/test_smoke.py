@@ -1,6 +1,7 @@
 ﻿import csv
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -196,8 +197,8 @@ class TestXLSX(unittest.TestCase):
             self.assertEqual(ws.max_row, 2)
             self.assertEqual(ws.max_column, 6)
             self.assertEqual(ws["B2"].fill.fgColor.rgb, "0000B050")
-            self.assertEqual(ws["D2"].value, "Sem site")
-            self.assertEqual(ws["F2"].value, "Quente")
+            self.assertEqual(ws["D2"].value, "A confirmar")
+            self.assertEqual(ws["F2"].value, "Frio")
 
 
 class TestCheckSite(unittest.TestCase):
@@ -322,6 +323,7 @@ class TestCLI(unittest.TestCase):
                         "whatsapp_evidencia": "https://wa.me/553190000000%d" % indice,
                         "localizacao": "Belo Horizonte - MG",
                         "site": "",
+                        "confirmacao": "Maps 12/12/2026: ficha sem campo Site; busca web 12/12/2026: sem domínio",
                         "diagnostico": "",
                     }
                 )
@@ -497,9 +499,10 @@ class TestRegraSomenteSemSite(unittest.TestCase):
         with tempfile.TemporaryDirectory() as pasta:
             caminho = Path(pasta) / "entrada.csv"
             caminho.write_text(
-                "Empresa;WhatsApp;Localização;Site;Diagnóstico\n"
-                "Com Site;+55 81 90000-0000;Recife;clinicaexemplo.com.br;Sem site\n"
-                "Sem Site;+55 81 90000-0001;Recife;SEM SITE;Sem site\n",
+                "Empresa;WhatsApp;Localização;Presença;Detalhe;Oportunidade\n"
+                "Com Site;+55 81 90000-0000;Recife;Site próprio;clinicaexemplo.com.br;Frio\n"
+                "Sem Site;+55 81 90000-0001;Recife;Sem site;"
+                "Maps 12/12/2026: ficha sem campo Site, busca web 12/12/2026: sem domínio;Quente\n",
                 encoding="utf-8-sig",
             )
             registros = csv_formatado.ler_csv(caminho, somente_sem_site=True)
@@ -1141,7 +1144,13 @@ class TestTaxonomiaDePresenca(unittest.TestCase):
 
 class TestSaidaClassificada(unittest.TestCase):
     LEADS = [
-        {"empresa": "Sem nada", "whatsapp": "+55 81 90000-0001", "site": "", "localizacao": "Pina"},
+        {
+            "empresa": "Sem nada",
+            "whatsapp": "+55 81 90000-0001",
+            "site": "",
+            "confirmacao": "Maps 12/12/2026: ficha sem campo Site; busca web 12/12/2026: sem domínio",
+            "localizacao": "Pina",
+        },
         {
             "empresa": "Insta",
             "whatsapp": "+55 81 90000-0002",
@@ -1271,12 +1280,205 @@ class TestSaidaClassificada(unittest.TestCase):
             )
             registros = csv_formatado.ler_csv(caminho)
             categorias = {r["empresa"]: r["presenca"] for r in registros}
-            self.assertEqual(categorias["Antigo Sem Site"], "sem_presenca")
+            self.assertEqual(
+                categorias["Antigo Sem Site"],
+                "a_confirmar",
+                "CSV antigo sem prova no Detalhe não sustenta Sem site",
+            )
             self.assertEqual(categorias["Antigo Insta"], "rede_social")
             self.assertEqual(categorias["Antigo Com Site"], "site_proprio")
             niveis = {r["empresa"]: r["oportunidade"] for r in registros}
             self.assertEqual(niveis["Antigo Com Site"], "morno")
-            self.assertEqual(niveis["Antigo Sem Site"], "quente")
+            self.assertEqual(niveis["Antigo Sem Site"], "frio")
+
+
+class TestTravaSemSite(unittest.TestCase):
+    """A trava é de código: sem relato Maps+busca, "Sem site" não sai."""
+
+    def test_json_sem_confirmacao_vira_a_confirmar(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            dados = Path(pasta) / "dados.json"
+            saida = Path(pasta) / "leads.csv"
+            xlsx = Path(pasta) / "leads.xlsx"
+            dados.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Sem Prova",
+                            "whatsapp": "+55 81 90000-0001",
+                            "site": "",
+                            "localizacao": "Recife",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            resultado = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "planilha.py"),
+                    "csv",
+                    str(saida),
+                    str(dados),
+                    "--xlsx",
+                    str(xlsx),
+                    "--nao-abrir",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            info = json.loads(resultado.stdout)
+            self.assertEqual(info["quentes"], 0)
+            self.assertEqual(info["frios"], 1)
+            self.assertEqual(info["presencas"], {"a_confirmar": 1})
+            texto = saida.read_text(encoding="utf-8-sig")
+            self.assertIn("A confirmar", texto)
+            self.assertNotIn("Sem site;", texto)
+
+    def test_json_com_confirmacao_mantem_sem_site(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            dados = Path(pasta) / "dados.json"
+            saida = Path(pasta) / "leads.csv"
+            dados.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "Com Prova",
+                            "whatsapp": "+55 81 90000-0002",
+                            "site": "",
+                            "localizacao": "Recife",
+                            "confirmacao": "Maps 12/12/2026: ficha sem campo Site; busca web 12/12/2026: sem domínio próprio",
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            resultado = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "planilha.py"),
+                    "csv",
+                    str(saida),
+                    str(dados),
+                    "--xlsx",
+                    str(Path(pasta) / "leads.xlsx"),
+                    "--nao-abrir",
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            info = json.loads(resultado.stdout)
+            self.assertEqual(info["quentes"], 1)
+            self.assertEqual(info["presencas"], {"sem_presenca": 1})
+            self.assertIn("Sem site", saida.read_text(encoding="utf-8-sig"))
+
+    def test_confirmacao_precisa_citar_maps_e_busca(self):
+        self.assertFalse(site_utils.confirmacao_sem_site_valida(""))
+        self.assertFalse(site_utils.confirmacao_sem_site_valida("Maps sem campo Site"))
+        self.assertFalse(site_utils.confirmacao_sem_site_valida("busca web sem domínio"))
+        self.assertTrue(
+            site_utils.confirmacao_sem_site_valida(
+                "Maps 12/12: sem Site; busca web 12/12: sem domínio"
+            )
+        )
+
+    def test_csv_novo_com_prova_no_detalhe_roundtrip(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "novo.csv"
+            caminho.write_text(
+                "Empresa;WhatsApp;Localização;Presença;Detalhe;Oportunidade\n"
+                "Com Prova;+55 81 90000-0003;Recife;Sem site;"
+                "Maps 12/12/2026: ficha sem Site, busca web 12/12/2026: sem domínio;Quente\n",
+                encoding="utf-8-sig",
+            )
+            registros = csv_formatado.ler_csv(caminho)
+            self.assertEqual(registros[0]["presenca"], "sem_presenca")
+            self.assertEqual(registros[0]["oportunidade"], "quente")
+
+
+class TestWhatsappSimples(unittest.TestCase):
+    ENV_LIMPO = {
+        "WHATSAPP_CHECK_API_URL": "",
+        "WHATSAPP_CHECK_API_TOKEN": "",
+        "WHATSAPP_CHECK_API_KEY": "",
+        "GREEN_API_INSTANCE_ID": "",
+        "GREEN_API_TOKEN": "",
+    }
+
+    def test_evidencia_publica_vira_whatsapp(self):
+        with patch.dict(os.environ, self.ENV_LIMPO):
+            resultado = check_whatsapp.verificar(
+                "+55 81 90000-0000",
+                url="",
+                evidencia="https://wa.me/5581900000000 na bio",
+            )
+        self.assertTrue(resultado["verificado"])
+        self.assertTrue(resultado["whatsapp"])
+        self.assertEqual(resultado["status"], "whatsapp")
+        self.assertEqual(resultado["fonte"], "evidencia")
+
+    def test_evidencia_generica_nao_vale(self):
+        with patch.dict(os.environ, self.ENV_LIMPO):
+            resultado = check_whatsapp.verificar(
+                "+55 81 90000-0000", url="", evidencia="achei no instagram"
+            )
+        self.assertFalse(resultado["verificado"])
+        self.assertIsNone(resultado["whatsapp"])
+
+    def test_url_green_api(self):
+        self.assertEqual(
+            check_whatsapp.montar_url_green("123", "tok"),
+            "https://api.green-api.com/waInstance123/checkWhatsapp/tok",
+        )
+        self.assertEqual(check_whatsapp.montar_url_green("", "tok"), "")
+
+    def test_validar_whatsapp_em_lote(self):
+        with tempfile.TemporaryDirectory() as pasta:
+            dados = Path(pasta) / "dados.json"
+            saida = Path(pasta) / "validado.json"
+            dados.write_text(
+                json.dumps(
+                    [
+                        {
+                            "empresa": "A",
+                            "whatsapp": "+55 81 90000-0001",
+                            "whatsapp_evidencia": "wa.me/5581900000001",
+                        },
+                        {"empresa": "B", "whatsapp": "+55 81 90000-0002"},
+                        {"empresa": "C"},
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            env = {
+                chave: valor
+                for chave, valor in os.environ.items()
+                if not chave.startswith(("WHATSAPP_CHECK", "GREEN_API"))
+            }
+            resultado = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "planilha.py"),
+                    "validar-whatsapp",
+                    str(dados),
+                    "--saida",
+                    str(saida),
+                ],
+                capture_output=True,
+                text=True,
+                check=True,
+                env=env,
+            )
+            info = json.loads(resultado.stdout)
+            self.assertEqual(info["whatsapp"], 1)
+            self.assertEqual(info["nao_verificado"], 1)
+            self.assertEqual(info["sem_telefone"], 1)
+            self.assertEqual(info["por_fonte"].get("evidencia"), 1)
+            validado = json.loads(saida.read_text(encoding="utf-8"))
+            self.assertEqual(validado[0]["whatsapp_status"], "whatsapp")
+            self.assertEqual(validado[1]["whatsapp_status"], "nao_verificado")
 
 
 if __name__ == "__main__":

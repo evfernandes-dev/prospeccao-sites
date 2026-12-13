@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.5.2
+
+**Validação de WhatsApp simples e automática em lote.**
+
+- Novo comando `planilha.py validar-whatsapp dados.json`: aplica a cascata
+  API genérica → Green API → evidência pública, preenche `whatsapp_status` de
+  todos os leads e grava em cópia (`dados - validado.json`), com resumo por
+  fonte.
+- `check_whatsapp.py` aceita `--evidencia` (link/texto público de WhatsApp) e
+  `--green-instance`/`--green-token`; com `GREEN_API_INSTANCE_ID` +
+  `GREEN_API_TOKEN` chama o `checkWhatsapp` do Green API direto, sem n8n nem
+  adaptador, e devolve `fonte: green_api`.
+- `verificar()` passa a ler as variáveis de ambiente sozinho e mantém o status
+  anterior quando não há fonte nova.
+- SKILL.md e README atualizados com o fluxo em lote.
+- 4 testes novos (79 no total).
+
+## 2.5.1
+
+**Trava automática de verificação do "Sem site".** A regra de ouro vira código:
+`site` vazio só vira `sem_presenca` quando o lead traz o novo campo
+`confirmacao` relatando verificação no Maps **e** na busca web.
+
+- Nova categoria `a_confirmar` ("A confirmar", frio). `classificar_lead()` em
+  `site_utils.py` rebaixa para ela qualquer lead com `site` vazio sem
+  `confirmacao` válida (`confirmacao_sem_site_valida()` exige as duas fontes).
+- `planilha.py` aceita os campos `confirmacao` / `verificacao` e grava a prova
+  no Detalhe do lead `Sem site`, para o roundtrip do CSV funcionar.
+- `csv_formatado.py` aplica a mesma trava ao ler CSV: linha "Sem site" sem
+  prova Maps+busca no Detalhe vira `A confirmar`. CSV das versões antigas passa
+  pelo mesmo crivo.
+- `a_confirmar` fica fora do `--somente-sem-site` até ser verificado.
+- XLSX: aba Resumo passa a rotular frios como "site próprio ou a confirmar" e a
+  nota explica a trava.
+- SKILL.md e README atualizados (nove categorias, campo `confirmacao`).
+- 4 testes novos (75 no total).
+
 ## 2.5.0
 
 **Mudança de regra: a skill deixa de filtrar e passa a classificar.** Em vez de

@@ -88,6 +88,7 @@ FAMILIAS = {
 
 ROTULOS = {
     "sem_presenca": "Sem site",
+    "a_confirmar": "A confirmar",
     "rede_social": "Só rede social",
     "agregador": "Só agregador",
     "link_na_bio": "Só link na bio",
@@ -101,6 +102,7 @@ ROTULOS = {
 # com defeito, dá para vender refação. Frio = site próprio saudável.
 OPORTUNIDADES = {
     "sem_presenca": "quente",
+    "a_confirmar": "frio",
     "rede_social": "quente",
     "agregador": "quente",
     "link_na_bio": "quente",
@@ -256,6 +258,37 @@ def classificar_presenca(site):
     return _presenca(categoria, dominio)
 
 
+def confirmacao_sem_site_valida(confirmacao):
+    """True só quando o texto relata verificação no Maps E na busca web.
+
+    "Sem site" é afirmação negativa: sem esse relato o lead não pode sair como
+    sem_presenca. O texto vem do agente, que deve citar as duas fontes (de
+    preferência com data e URL), por exemplo: "Maps 12/12/2026: ficha sem campo
+    Site; busca web 12/12/2026: sem domínio próprio".
+    """
+    chave = normalizar_chave(confirmacao)
+    if not chave:
+        return False
+    tem_maps = "maps" in chave
+    tem_busca = any(palavra in chave for palavra in ("busca", "pesquisa", "search"))
+    return tem_maps and tem_busca
+
+
+def classificar_lead(site, confirmacao=""):
+    """Classifica o lead aplicando a trava de verificação do "Sem site".
+
+    Site vazio sem relato de verificação no Maps+busca não vira sem_presenca:
+    vira `a_confirmar` (frio). A trava é de código, não de instrução, para que
+    nenhuma execução consiga carimbar "Sem site" sem confirmação.
+    """
+    presenca = classificar_presenca(site)
+    if presenca.categoria == "sem_presenca" and not confirmacao_sem_site_valida(
+        confirmacao
+    ):
+        return _presenca("a_confirmar", "")
+    return presenca
+
+
 def oportunidade_do_lead(presenca, diagnostico=""):
     """Oportunidade da categoria, esquentada quando o site próprio tem defeito.
 
@@ -274,6 +307,8 @@ def detalhe_do_lead(presenca, diagnostico=""):
         return diagnostico
     if presenca.dominio:
         return presenca.dominio
+    if presenca.categoria == "a_confirmar" and not diagnostico:
+        return "não confirmado"
     return diagnostico
 
 
