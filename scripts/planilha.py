@@ -33,13 +33,15 @@ from site_utils import (
     CATEGORIAS_SEM_SITE,
     ROTULO_OPORTUNIDADE,
     ROTULOS,
-    classificar_presenca,
+    classificar_lead,
     detalhe_do_lead,
     normalizar_status_whatsapp,
     oportunidade_do_lead,
     proteger_csv,
     whatsapp_confirmado,
 )
+from check_whatsapp import verificar as verificar_whatsapp
+from check_whatsapp import numeros_br_candidatos
 
 CSV_HEADERS = [
     "Empresa",
@@ -170,8 +172,13 @@ def copia_disponivel(saida):
 
 def montar_registro(normalizado):
     """Transforma os campos crus em um lead classificado."""
-    presenca = classificar_presenca(normalizado.get("site"))
+    presenca = classificar_lead(
+        normalizado.get("site"), normalizado.get("confirmacao")
+    )
     diagnostico = limpar(normalizado.get("diagnostico"))
+    detalhe = detalhe_do_lead(presenca, diagnostico)
+    if not detalhe and presenca.categoria == "sem_presenca":
+        detalhe = limpar(normalizado.get("confirmacao"))
     return {
         "empresa": texto_seguro(normalizado.get("empresa")),
         "whatsapp": texto_seguro(normalizado.get("whatsapp")),
@@ -183,7 +190,7 @@ def montar_registro(normalizado):
         "site": presenca.dominio,
         "presenca": presenca.categoria,
         "rotulo": presenca.rotulo,
-        "detalhe": texto_seguro(detalhe_do_lead(presenca, diagnostico)),
+        "detalhe": texto_seguro(detalhe),
         "oportunidade": oportunidade_do_lead(presenca, diagnostico),
         "diagnostico": diagnostico,
     }
@@ -206,6 +213,7 @@ def _carregar_registros(caminho, somente_sem_site=False):
         "site",
         "diagnostico",
         "localizacao",
+        "confirmacao",
     }
     registros = []
     descartados = 0
@@ -236,6 +244,15 @@ def _carregar_registros(caminho, somente_sem_site=False):
                 chave = "whatsapp"
             elif chave in {"localizacao", "local", "endereco"}:
                 chave = "localizacao"
+            elif chave in {
+                "confirmacao",
+                "confirmacao site",
+                "confirmacao da ausencia de site",
+                "verificacao",
+                "verificacao site",
+                "prova sem site",
+            }:
+                chave = "confirmacao"
             if chave in campos:
                 normalizado[chave] = limpar(valor)
         if not limpar(normalizado.get("empresa")):
@@ -395,6 +412,97 @@ def comando_csv_adicionar(args):
     )
 
 
+def comando_validar_whatsapp(args):
+    entrada = Path(args.dados)
+    if not entrada.is_file():
+        raise SystemExit("Arquivo de dados nao encontrado: %s" % entrada)
+    with entrada.open("r", encoding="utf-8-sig") as arquivo:
+        dados = json.load(arquivo)
+    if not isinstance(dados, list) or not dados:
+        raise SystemExit("O JSON deve ser uma lista com pelo menos uma empresa.")
+
+    if args.saida:
+        saida = Path(args.saida)
+        if saida.resolve() == entrada.resolve():
+            raise SystemExit("A saida nao pode ser o proprio arquivo de entrada.")
+        if saida.exists():
+            raise SystemExit("O arquivo %s ja existe. Escolha outro nome." % saida)
+    else:
+        saida = copia_disponivel(
+            entrada.with_name("%s - validado%s" % (entrada.stem, entrada.suffix))
+        )
+        if saida.suffix.lower() != ".json":
+            saida = saida.with_suffix(".json")
+
+    contagem = {
+        "whatsapp": 0,
+        "nao_whatsapp": 0,
+        "nao_verificado": 0,
+        "sem_telefone": 0,
+    }
+    fontes = {}
+    for item in dados:
+        if not isinstance(item, dict):
+            continue
+        telefone = (
+            item.get("whatsapp")
+            or item.get("telefone")
+            or item.get("celular")
+            or ""
+        )
+        if not limpar(telefone):
+            item["whatsapp_status"] = (
+                normalizar_status_whatsapp(item.get("whatsapp_status"))
+                if item.get("whatsapp_status")
+                else "nao_verificado"
+            )
+            contagem["sem_telefone"] += 1
+            continue
+        evidencia = (
+            item.get("whatsapp_evidencia") or item.get("evidencia") or ""
+        )
+        # Um campo telefone pode trazer mais de um numero (ex. "(81) 1111 /
+        # (81) 2222"). Concatenar tudo gera lixo; testa cada numero a parte e
+        # fica com o primeiro que confirmar WhatsApp.
+        candidatos = numeros_br_candidatos(telefone) or [telefone]
+        resultado = None
+        for candidato in candidatos:
+            resultado = verificar_whatsapp(candidato, evidencia=evidencia)
+            if resultado["whatsapp"] is True:
+                break
+        if resultado["whatsapp"] is True:
+            item["whatsapp_status"] = "whatsapp"
+            contagem["whatsapp"] += 1
+        elif resultado["whatsapp"] is False:
+            item["whatsapp_status"] = "nao_whatsapp"
+            contagem["nao_whatsapp"] += 1
+        else:
+            atual = normalizar_status_whatsapp(item.get("whatsapp_status"))
+            item["whatsapp_status"] = atual
+            contagem["nao_verificado"] += 1
+        fontes[resultado["fonte"]] = fontes.get(resultado["fonte"], 0) + 1
+
+    saida.parent.mkdir(parents=True, exist_ok=True)
+    saida.write_text(
+        json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "json": str(saida),
+                "leads": len([item for item in dados if isinstance(item, dict)]),
+                "whatsapp": contagem["whatsapp"],
+                "nao_whatsapp": contagem["nao_whatsapp"],
+                "nao_verificado": contagem["nao_verificado"],
+                "sem_telefone": contagem["sem_telefone"],
+                "por_fonte": fontes,
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+
+
 def principal():
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -429,6 +537,14 @@ def principal():
     csv_adicionar.add_argument("--saida", default="")
     csv_adicionar.add_argument("--xlsx", default="")
     csv_adicionar.set_defaults(funcao=comando_csv_adicionar)
+
+    validar = sub.add_parser(
+        "validar-whatsapp",
+        help="Preenche whatsapp_status de um JSON (API, Green API ou evidencia)",
+    )
+    validar.add_argument("dados")
+    validar.add_argument("--saida", default="")
+    validar.set_defaults(funcao=comando_validar_whatsapp)
 
     args = parser.parse_args()
     args.funcao(args)

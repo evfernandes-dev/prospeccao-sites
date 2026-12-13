@@ -4,18 +4,27 @@ Encontra **clínicas, empresas, comércios e lojas**, classifica o que cada uma
 tem na porta de entrada e gera um **CSV** + um **XLSX colorido** pronto para
 vender sites.
 
+**Resumo:** você pede em linguagem normal ("3 clínicas sem site em Recife"), a
+skill pesquisa (Google Maps + busca web), classifica cada negócio em 9
+categorias (sem site, só rede social, site próprio, etc.) com uma oportunidade
+(quente/morno/frio), valida o WhatsApp de verdade e entrega CSV + XLSX
+coloridos prontos pra abordagem comercial.
+
 > **Regra de ouro:** o lead entra com a categoria que ele tem. Classificar é
 > afirmação sobre o que você achou; "não tem site" é afirmação sobre o que você
-> não achou, e exige confirmação no Maps **e** na busca web.
+> não achou, e exige confirmação no Maps **e** na busca web — registrada no
+> campo `confirmacao`. Sem esse registro, o script **rebaixa** o lead para
+> `A confirmar` (frio), por regra de código, não de instrução.
 >
 > **WhatsApp:** fica verde só quando o número é confirmado como WhatsApp
 > (API de verificação ou evidência pública). Sem confirmação, fica sem cor.
 
-## As oito categorias
+## As nove categorias
 
 | Categoria | Oportunidade |
 | --- | --- |
-| `Sem site` — só telefone e ficha do Maps | Quente |
+| `Sem site` — só telefone e ficha do Maps, confirmado no Maps + busca | Quente |
+| `A confirmar` — sem site declarado, mas sem prova Maps+busca | Frio |
 | `Só rede social` — Instagram, Facebook, TikTok, LinkedIn | Quente |
 | `Só agregador` — iFood, Doctoralia, Goomer, aiqfome, Booksy | Quente |
 | `Só link na bio` — Linktree, bio.link, Beacons | Quente |
@@ -32,9 +41,12 @@ vender sites.
 1. Você pede: **“3 clínicas sem site em Rio Branco, Acre”**.
 2. O agente pesquisa no Google Maps (Playwright MCP) e na busca web.
 3. Abre a ficha do negócio e anota o que está no campo **Site**.
-4. O script classifica pelo domínio. Para site próprio, `check_site.py` diz se
+4. Se o campo Site está vazio, confirma na busca web e registra a prova em
+   `confirmacao` ("Maps ...; busca ..."); sem isso o lead sai como
+   `A confirmar`.
+5. O script classifica pelo domínio. Para site próprio, `check_site.py` diz se
    há defeito, e o lead vira Morno em vez de Frio.
-5. Gera o CSV + XLSX e abre o XLSX no Excel.
+6. Gera o CSV + XLSX e abre o XLSX no Excel.
 
 Para só a lista clássica de leads sem site, use `--somente-sem-site`: ele mantém
 as seis categorias quentes.
@@ -170,27 +182,44 @@ categoria é derivada da coluna Site.
 
 ## Validar WhatsApp
 
-O `wa.me` sozinho não confirma: ele abre para qualquer número. Para validar de
-verdade, configure uma API que responda `{"whatsapp": true}` ou
-`{"exists": true}`:
+O `wa.me` sozinho não confirma: ele abre para qualquer número. A skill valida em
+cascata, e o comando em lote preenche o status de todos os leads:
 
 ```bash
-export WHATSAPP_CHECK_API_URL="https://sua-api/check?phone={phone}"
-export WHATSAPP_CHECK_API_TOKEN="seu-token"   # opcional
-python scripts/check_whatsapp.py "+55 68 99999-9999"
+python scripts/planilha.py validar-whatsapp prospeccao-tmp/dados.json
 ```
 
-Windows (PowerShell):
+Como cada fonte é ativada:
+
+- **API genérica**: `WHATSAPP_CHECK_API_URL="https://sua-api/check?phone={phone}"`
+  (e `WHATSAPP_CHECK_API_TOKEN`/`WHATSAPP_CHECK_API_KEY`, se pedir).
+- **Green API, sem adaptador**: `GREEN_API_INSTANCE_ID` + `GREEN_API_TOKEN`.
+- **Evidência pública**: grave `wa.me`, `api.whatsapp.com`, botão ou texto
+  "WhatsApp" no campo `whatsapp_evidencia` do lead.
 
 ```powershell
-$env:WHATSAPP_CHECK_API_URL = "https://sua-api/check?phone={phone}"
-python scripts/check_whatsapp.py "+55 68 99999-9999"
+# Windows (PowerShell) — exemplo com Green API
+$env:GREEN_API_INSTANCE_ID = "1101..."
+$env:GREEN_API_TOKEN = "seu-token"
+python scripts\planilha.py validar-whatsapp prospeccao-tmp\dados.json
 ```
+
+### Validador próprio (já configurado)
+
+Em vez de Green API, esta skill está ligada a um validador próprio, hospedado
+no Fly.io: consulta o WhatsApp de verdade (sem enviar mensagem) e devolve se o
+número existe. Resumo de como funciona: a skill manda o telefone pra API, a
+API pergunta pro WhatsApp "esse número existe?" e responde `true`, `false` ou
+"não sei dizer" (número ambíguo/variante) — só `true` vira verde na planilha.
+
+Já está configurado como variável de ambiente permanente do Windows
+(`WHATSAPP_CHECK_API_URL`, `WHATSAPP_CHECK_API_TOKEN`,
+`WHATSAPP_CHECK_API_METHOD=POST`), então não precisa fazer nada: todo
+`validar-whatsapp` já usa esse validador automaticamente.
 
 - `whatsapp: true` → verde.
 - `whatsapp: false` → sem cor.
-- sem API → use evidência pública (`wa.me`, botão ou texto “WhatsApp”).
-- sem API nem evidência → `nao_verificado`, sem cor.
+- sem API, Green nem evidência → `nao_verificado`, sem cor.
 
 ## Segurança
 

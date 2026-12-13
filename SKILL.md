@@ -1,10 +1,10 @@
 ---
 name: prospeccao-sites
-description: Prospecta empresas, clínicas, comércios e lojas em uma cidade, estado, vários estados ou no Brasil inteiro, classifica a presença digital de cada uma (sem site, só rede social, só agregador, só link na bio, só WhatsApp, só perfil Google, site em construtor grátis ou site próprio) e gera CSV + XLSX compacto e colorido com WhatsApp validado, localização e oportunidade (quente, morno, frio). Use `--somente-sem-site` para a lista clássica de leads sem site. Use quando o usuário pedir para "prospectar empresas sem site", "encontrar padarias/academias/clínicas/lojas sem site em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha", "leads sem site" ou "quem tem site ruim".
+description: Prospecta empresas, clínicas, comércios e lojas em uma cidade, estado, vários estados ou no Brasil inteiro, classifica a presença digital de cada uma (sem site, a confirmar, só rede social, só agregador, só link na bio, só WhatsApp, só perfil Google, site em construtor grátis ou site próprio) e gera CSV + XLSX compacto e colorido com WhatsApp validado, localização e oportunidade (quente, morno, frio). Use `--somente-sem-site` para a lista clássica de leads sem site. Use quando o usuário pedir para "prospectar empresas sem site", "encontrar padarias/academias/clínicas/lojas sem site em ...", "gerar planilha de leads", "prospecção de sites", "adicionar empresas à planilha", "leads sem site" ou "quem tem site ruim".
 license: MIT
 compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch, Playwright MCP ou navegador). Google Maps é a fonte prioritária para conferir o campo Site.
 metadata:
-  version: 2.5.0
+  version: 2.5.2
   author: evfernandes-dev
 ---
 
@@ -20,14 +20,17 @@ Localização, Presença, Detalhe e Oportunidade**. Responda no idioma do usuár
 > site" é afirmação sobre o que você **não achou** e exige confirmação. WhatsApp
 > só fica verde se for confirmado como WhatsApp (API ou evidência pública).
 
-## As oito categorias
+## As nove categorias
 
 A categoria sai do domínio, por regra de código em `scripts/site_utils.py`.
-Você informa o que achou no campo `site`; o script classifica.
+Você informa o que achou no campo `site`; o script classifica. A exceção é
+`sem_presenca`: exige prova no campo `confirmacao`, e o script rebaixa para
+`a_confirmar` quando ela falta.
 
 | Categoria | O que é | Oportunidade |
 | --- | --- | --- |
-| `sem_presenca` | só telefone e ficha do Maps | quente |
+| `sem_presenca` | só telefone e ficha do Maps, **confirmado** no Maps + busca web | quente |
+| `a_confirmar` | site declarado vazio, mas sem prova Maps+busca | frio |
 | `rede_social` | Instagram, Facebook, TikTok, YouTube, LinkedIn, Telegram | quente |
 | `agregador` | iFood, Doctoralia, Goomer, aiqfome, Rappi, Booksy, Zenklub | quente |
 | `link_na_bio` | Linktree, bio.link, Beacons, encurtador | quente |
@@ -45,12 +48,16 @@ saudável.
 - **Classifique, não chute.** Informe no campo `site` o que você realmente
   achou: o domínio, o perfil, o link do agregador, ou vazio quando não achou
   nada. O script decide a categoria, o detalhe e a oportunidade.
-- **`sem_presenca` é a única categoria que exige confirmação ativa.** É uma
-  afirmação negativa: nenhuma fonte prova que não existe site. Confirme no
-  Google Maps (campo "Site" da ficha) **e** na busca web antes de deixar o
-  campo `site` vazio. Na dúvida, diga o que achou em vez de deixar vazio.
+- **`sem_presenca` exige prova, e a trava é automática.** É uma afirmação
+  negativa: nenhuma fonte prova que não existe site. Confirme no Google Maps
+  (campo "Site" da ficha) **e** na busca web, e registre as duas fontes no campo
+  `confirmacao` (ex.: `Maps 12/12/2026: ficha sem Site; busca web 12/12/2026:
+  sem domínio`). Sem esse relato, `site` vazio não vira `sem_presenca`: o
+  script classifica, por código, como `a_confirmar` (frio), e o lead fica fora
+  do `--somente-sem-site` até ser verificado.
 - **Para a lista clássica de leads sem site, use `--somente-sem-site`.** O
-  filtro mantém só as seis categorias quentes.
+  filtro mantém só as seis categorias quentes — e `a_confirmar` não está entre
+  elas.
 - **Erro de categoria não apaga o lead.** Diferente das versões 2.2 a 2.4, um
   agregador desconhecido não descarta mais a empresa: ela entra com a categoria
   errada, e você corrige a lista em `FAMILIAS`.
@@ -113,7 +120,8 @@ Para cada praça, rode buscas variadas e abra as páginas reais:
    confirme nome, endereço na cidade e telefone. Veja se a bio aponta para um
    domínio próprio: se aponta, esse é o `site`. Colha a evidência de WhatsApp.
 4. Só deixe o campo `site` vazio quando o Maps **e** a busca web não trouxerem
-   nenhum endereço. Esse é o único caso de `sem_presenca`.
+   nenhum endereço — e registre a prova no campo `confirmacao`. Sem o relato
+   "Maps + busca", o script rebaixa o lead para `a_confirmar` (frio).
 5. Achou domínio próprio? Coloque no campo `site` e rode o passo 4 (verificação
    de defeito) para saber se o lead é frio ou morno.
 
@@ -135,29 +143,45 @@ Campos por empresa:
 - **site**: o endereço que você achou — domínio, perfil, link de agregador — ou
   vazio quando o Maps e a busca web não trouxeram nada. É daqui que sai a
   categoria.
+- **confirmacao**: obrigatório quando `site` fica vazio. Relate as duas fontes
+  e a data (ex.: `Maps 12/12/2026: ficha sem campo Site; busca web 12/12/2026:
+  sem domínio próprio`). Vira o Detalhe da linha e é o que sustenta `Sem site`;
+  sem ele o lead sai como `A confirmar`.
 - **diagnostico**: opcional, vem do `check_site.py`. Só é usado quando o
   negócio tem site próprio: ele esquenta o lead de frio para morno.
 
 ### 3. Validar WhatsApp
 
-Antes de montar o JSON, tente confirmar se cada telefone está no WhatsApp:
+A validação roda em lote, com três fontes em cascata: API configurada, Green
+API (2 variáveis) e evidência pública. Durante a pesquisa, sempre que a página
+do negócio mostrar `wa.me`, `api.whatsapp.com`, botão ou texto explícito de
+WhatsApp, grave no campo `whatsapp_evidencia`.
+
+Depois de montar o JSON, rode:
+
+```bash
+python "<skill_dir>/scripts/planilha.py" validar-whatsapp prospeccao-tmp/dados.json
+```
+
+Saída: `prospeccao-tmp/dados - validado.json` (use `--saida` para escolher) com
+`whatsapp_status` preenchido e um resumo (`whatsapp`, `nao_whatsapp`,
+`nao_verificado`, `por_fonte`). Use esse JSON no passo 6.
+
+- API configurada (`WHATSAPP_CHECK_API_URL` / token) → `fonte: api`.
+- Green API sem adaptador: defina `GREEN_API_INSTANCE_ID` e `GREEN_API_TOKEN`
+  → `fonte: green_api` (a skill chama `checkWhatsapp` direto).
+- Evidência válida no lead → `fonte: evidencia`, verde.
+- Sem nenhuma das três → `nao_verificado`, sem cor. Nunca invente.
+
+Checagem de um número só (opcional):
 
 ```bash
 python "<skill_dir>/scripts/check_whatsapp.py" "+55 81 91234-5678"
+python "<skill_dir>/scripts/check_whatsapp.py" "+55 81 91234-5678" --evidencia "wa.me/5581912345678"
 ```
 
-- `whatsapp: true` → use `whatsapp_status: "whatsapp"`; a célula fica verde.
-- `whatsapp: false` → use `whatsapp_status: "nao_whatsapp"`; a célula fica
-  normal, mesmo que exista evidência antiga.
-- `verificado: false` / `whatsapp: null` → procure evidência pública (`wa.me`,
-  `api.whatsapp.com`, botão/texto explícito). Se houver, use
-  `whatsapp_status: "whatsapp"`. Se não houver, use `"nao_verificado"` e deixe
-  sem cor.
-
-O script usa a API configurada em `WHATSAPP_CHECK_API_URL` (e, se precisar,
-`WHATSAPP_CHECK_API_TOKEN`). Sem API configurada, ele retorna
-`nao_verificado`; não invente o resultado. Nunca marque verde por suposição e
-nunca marque `nao_whatsapp` sem uma checagem real.
+Nunca marque verde por suposição e nunca marque `nao_whatsapp` sem uma
+checagem real.
 
 ### 4. Verificar o site próprio encontrado
 
@@ -202,6 +226,7 @@ Crie `prospeccao-tmp/dados.json` com o que você achou de cada negócio:
     "whatsapp_evidencia": "",
     "localizacao": "Pina · Recife",
     "site": "",
+    "confirmacao": "Maps 12/12/2026: ficha sem campo Site; busca web 12/12/2026: sem domínio próprio",
     "diagnostico": ""
   },
   {
@@ -216,11 +241,12 @@ Crie `prospeccao-tmp/dados.json` com o que você achou de cada negócio:
 ]
 ```
 
-Esses três viram `Só rede social` (quente), `Sem site` (quente) e
-`Site próprio` com detalhe do defeito (morno). Campos aceitos: `empresa` (ou
-`nome`), `whatsapp` (ou `telefone`), `site` (ou `website`, `url`),
-`whatsapp_evidencia` (ou `evidencia`), `localizacao` e `diagnostico` (ou
-`motivo`).
+Esses três viram `Só rede social` (quente), `Sem site` (quente, com a prova no
+Detalhe) e `Site próprio` com detalhe do defeito (morno). Se o `confirmacao`
+do Mercado Sem Nada faltasse, ele sairia como `A confirmar` (frio). Campos
+aceitos: `empresa` (ou `nome`), `whatsapp` (ou `telefone`), `site` (ou
+`website`, `url`), `confirmacao` (ou `verificacao`), `whatsapp_evidencia` (ou
+`evidencia`), `localizacao` e `diagnostico` (ou `motivo`).
 
 ### 6. Gerar CSV + XLSX formatado
 
@@ -251,7 +277,8 @@ python "<skill_dir>/scripts/planilha.py" formatar "planilha.csv"
 
 Saída: `planilha - formatado.xlsx`. Use `--saida outro.xlsx` para escolher.
 CSV das versões antigas, com colunas Site e Diagnóstico, continua sendo lido: a
-categoria é derivada da coluna Site.
+categoria é derivada da coluna Site. Linhas "Sem site" sem prova Maps+busca no
+Detalhe são rebaixadas para `A confirmar` na formatação — é a trava agindo.
 
 Adicionar empresas a um CSV existente (grava em cópia):
 
@@ -272,8 +299,9 @@ Use `--saida` e `--xlsx` para escolher os nomes.
 - Responda com: caminho do CSV, caminho do XLSX, total de leads, quantos
   quentes, mornos e frios, a distribuição por categoria, quantos com WhatsApp
   validado, quantos ficaram não verificados e as fontes bloqueadas.
-- Diga quantos leads ficaram em `sem_presenca` e que essa é a categoria que
-  depende de confirmação externa — é onde um erro passa sem o código perceber.
+- Diga quantos leads ficaram em `sem_presenca` (confirmados) e quantos em
+  `a_confirmar` (não confirmados, frios) — é onde um erro passaria sem a trava
+  de código.
 - Lembre que os arquivos são um retrato da data e que a evidência de WhatsApp é
   pública, não confirmação oficial.
 
@@ -290,8 +318,8 @@ WhatsApp; os dois ficam no JSON e só afetam a cor do XLSX.
 | Empresa | Nome do negócio |
 | WhatsApp | Número com DDD |
 | Localização | Praça ou endereço curto |
-| Presença | `Sem site`, `Só rede social`, `Só agregador`, `Só link na bio`, `Só WhatsApp`, `Só perfil Google`, `Site em construtor grátis` ou `Site próprio` |
-| Detalhe | O domínio achado, ou o defeito do site próprio |
+| Presença | `Sem site`, `A confirmar`, `Só rede social`, `Só agregador`, `Só link na bio`, `Só WhatsApp`, `Só perfil Google`, `Site em construtor grátis` ou `Site próprio` |
+| Detalhe | O domínio achado, o defeito do site próprio, ou a prova Maps+busca dos leads `Sem site` |
 | Oportunidade | `Quente`, `Morno` ou `Frio` |
 
 ### XLSX
@@ -340,18 +368,21 @@ Site. Ele não substitui a busca web nem confirma WhatsApp. Veja
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
-conta; o `wa.me` abre a página para qualquer número. A skill usa duas fontes:
+conta; o `wa.me` abre a página para qualquer número. A skill usa três fontes,
+nesta ordem:
 
 1. **API de verificação** configurada em `WHATSAPP_CHECK_API_URL` (e, se
-   precisar, `WHATSAPP_CHECK_API_TOKEN` / `WHATSAPP_CHECK_API_KEY`). O script
-   `scripts/check_whatsapp.py` retorna `whatsapp: true/false` e
-   `verificado: true`.
-2. **Evidência pública** (`wa.me`, `api.whatsapp.com`, botão ou texto explícito)
-   quando não há API configurada.
+   precisar, `WHATSAPP_CHECK_API_TOKEN` / `WHATSAPP_CHECK_API_KEY`).
+2. **Green API nativa, sem adaptador**: `GREEN_API_INSTANCE_ID` +
+   `GREEN_API_TOKEN`. O script chama
+   `POST /waInstance{id}/checkWhatsapp/{token}` com `{"phoneNumber": ...}`.
+3. **Evidência pública** (`wa.me`, `api.whatsapp.com`, botão ou texto explícito)
+   registrada em `whatsapp_evidencia`.
 
-Sem API nem evidência, o status é `nao_verificado` e a célula fica sem cor.
-Nunca chute. Não faça login, não burle CAPTCHA e não use sessão pessoal do
-WhatsApp.
+O comando em lote `planilha.py validar-whatsapp` aplica a cascata e preenche
+`whatsapp_status` sozinho. Sem API, Green nem evidência, o status é
+`nao_verificado` e a célula fica sem cor. Nunca chute. Não faça login, não burle
+CAPTCHA e não use sessão pessoal do WhatsApp.
 
 ## Auditoria e qualidade
 
@@ -360,7 +391,7 @@ WhatsApp.
 - `SECURITY.md`: como reportar falhas e LGPD.
 - `CHANGELOG.md`: histórico de versões.
 - `evals/casos.md`: 8 casos de comportamento.
-- `tests/`: 71 testes de fumaça.
+- `tests/`: 79 testes de fumaça.
 - CI: `python -m unittest discover -s tests -v`.
 
 ## Personalizar

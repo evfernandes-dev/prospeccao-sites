@@ -30,6 +30,7 @@ from site_utils import (
     ROTULO_OPORTUNIDADE,
     ROTULOS,
     classificar_presenca,
+    confirmacao_sem_site_valida,
     presenca_por_categoria,
     detalhe_do_lead,
     normalizar_status_whatsapp,
@@ -174,14 +175,19 @@ def presenca_da_linha(site, detalhe, rotulo):
 
     O domínio pode estar na coluna Site de um CSV antigo ou na coluna Detalhe
     de um CSV novo. Quando nenhuma das duas tem domínio, vale o rótulo escrito.
+    "Sem site" só se sustenta com prova: o Detalhe precisa relatar verificação
+    no Maps E na busca web. Sem esse relato, o lead vira `a_confirmar` (frio),
+    para nenhuma planilha carimbar ausência de site por suposição.
     """
     presenca = classificar_presenca(site or detalhe)
+    categoria = ROTULO_PARA_CATEGORIA.get(normalizar_chave(rotulo))
     if presenca.categoria != "sem_presenca":
         return presenca
-    categoria = ROTULO_PARA_CATEGORIA.get(normalizar_chave(rotulo))
-    if categoria:
+    if categoria and categoria not in {"sem_presenca", "a_confirmar"}:
         return presenca_por_categoria(categoria)
-    return presenca
+    if confirmacao_sem_site_valida(detalhe):
+        return presenca
+    return presenca_por_categoria("a_confirmar")
 
 
 def ler_csv(caminho, somente_sem_site=False):
@@ -263,7 +269,7 @@ def criar_resumo(wb, whatsapp_validado, presencas=None):
         (3, "Total de leads", "=COUNTA(Leads!A:A)-1", "0"),
         (4, "Quentes (sem site próprio)", '=COUNTIF(Leads!F:F,"Quente")', "0"),
         (5, "Mornos (site fraco ou com defeito)", '=COUNTIF(Leads!F:F,"Morno")', "0"),
-        (6, "Frios (site próprio saudável)", '=COUNTIF(Leads!F:F,"Frio")', "0"),
+        (6, "Frios (site próprio ou a confirmar)", '=COUNTIF(Leads!F:F,"Frio")', "0"),
         (7, "WhatsApp validado", whatsapp_validado, "0"),
         (8, "% quentes", "=IF(B3=0,0,B4/B3)", "0.0%"),
     ]
@@ -295,8 +301,9 @@ def criar_resumo(wb, whatsapp_validado, presencas=None):
         column=1,
         value=(
             "Retrato de %s. A categoria é derivada do domínio encontrado. "
-            '"Sem site" é a única categoria que depende de confirmação externa '
-            "(Google Maps e busca web). Evidência de WhatsApp é pública, não "
+            '"Sem site" só aparece com confirmação externa relatada no Detalhe '
+            "(Google Maps e busca web); sem esse relato, o lead sai como "
+            '"A confirmar" (frio). Evidência de WhatsApp é pública, não '
             "confirmação oficial." % date.today().strftime("%d/%m/%Y")
         ),
     )
