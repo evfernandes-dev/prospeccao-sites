@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.3
+
+**Documenta o backend configurado para validação de WhatsApp.**
+
 ## 2.5.2
 
 **Validação de WhatsApp simples e automática em lote.**
