@@ -4,7 +4,7 @@ description: Prospecta empresas, clínicas, comércios e lojas em uma cidade, es
 license: MIT
 compatibility: Claude Code, OpenCode e outros clientes de Agent Skills. Requer Python 3.9+, openpyxl e uma ferramenta de pesquisa (web search, web fetch, Playwright MCP ou navegador). Google Maps é a fonte prioritária para conferir o campo Site.
 metadata:
-  version: 2.5.2
+  version: 2.5.3
   author: evfernandes-dev
 ---
 
