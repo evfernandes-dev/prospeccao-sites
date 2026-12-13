@@ -430,6 +430,12 @@ necessário no script.
    `[Environment]::SetEnvironmentVariable(..., "User")` via PowerShell, pra
    valer em terminais novos).
 
+| Variável | Valor |
+| --- | --- |
+| `WHATSAPP_CHECK_API_URL` | `https://validador-parabola.fly.dev/v1/validate` |
+| `WHATSAPP_CHECK_API_METHOD` | `POST` |
+| `WHATSAPP_CHECK_API_TOKEN` | o `VALIDATOR_KEY` do passo 3 |
+
 ## Validação do WhatsApp
 
 O WhatsApp não expõe um endpoint público gratuito para dizer se um número tem
