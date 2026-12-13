@@ -426,6 +426,9 @@ necessário no script.
    (`fly secrets set VALIDATOR_KEY=...`). O Fly não deixa ler o valor de
    volta — se perdeu, gere um novo e rode `fly secrets set` de novo; isso só
    reinicia o app, não derruba a sessão pareada.
+4. Defina as três variáveis de ambiente abaixo (Windows: `setx`, ou
+   `[Environment]::SetEnvironmentVariable(..., "User")` via PowerShell, pra
+   valer em terminais novos).
 
 ## Validação do WhatsApp
 
