@@ -208,7 +208,10 @@ python scripts/planilha.py validar-whatsapp prospeccao-tmp/dados.json
 Como cada fonte é ativada:
 
 - **API genérica**: `WHATSAPP_CHECK_API_URL="https://sua-api/check?phone={phone}"`
-  (e `WHATSAPP_CHECK_API_TOKEN`/`WHATSAPP_CHECK_API_KEY`, se pedir).
+  (e `WHATSAPP_CHECK_API_TOKEN`/`WHATSAPP_CHECK_API_KEY`, se pedir). Backend
+  configurado: [validador-parabola](https://github.com/evfernandes-dev/validador-parabola)
+  — setup completo em `SKILL.md`, seção "Backend configurado:
+  validador-parabola".
 - **Green API, sem adaptador**: `GREEN_API_INSTANCE_ID` + `GREEN_API_TOKEN`.
 - **Evidência pública**: grave `wa.me`, `api.whatsapp.com`, botão ou texto
   "WhatsApp" no campo `whatsapp_evidencia` do lead.
