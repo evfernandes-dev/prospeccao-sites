@@ -182,6 +182,9 @@ def verificar(
     digitos = com_codigo_pais_br(apenas_digitos(telefone))
     resultado = {
         "telefone": telefone,
+        "whatsapp_conta": None,
+        "whatsapp_nome": None,
+        "whatsapp_nome_fonte": None,
         "whatsapp": None,
         "verificado": False,
         "status": "nao_verificado",
@@ -279,11 +282,16 @@ def verificar(
         if (
             isinstance(payload, dict)
             and payload.get("status") == "account_mismatch"
+            and payload.get("matchType") in (None, "ninth_digit")
             and payload.get("account")
             and tentativas_restantes > 1
         ):
             variante = apenas_digitos(str(payload["account"]))
-            if variante and variante != numero_tentado:
+            curto, longo = sorted((numero_tentado, variante), key=len)
+            if (
+                re.fullmatch(r"55[0-9]{2}[6-9][0-9]{7}", curto)
+                and longo == curto[:4] + "9" + curto[4:]
+            ):
                 numero_tentado = variante
                 tentativas_restantes -= 1
                 continue
@@ -295,6 +303,25 @@ def verificar(
                 "Resposta sem campo booleano de WhatsApp reconhecido."
             )
             return resultado
+
+        if (
+            encontrado is True
+            and not verde
+            and isinstance(payload, dict)
+            and payload.get("status") == "found"
+            and payload.get("exists") is True
+            and payload.get("number") == payload.get("account") == numero_tentado
+        ):
+            resultado["whatsapp_conta"] = numero_tentado
+            nome = payload.get("name")
+            origem = payload.get("nameSource")
+            if (
+                isinstance(nome, str)
+                and nome.strip()
+                and origem in ("verifiedName", "businessName", "pushName")
+            ):
+                resultado["whatsapp_nome"] = nome.strip()
+                resultado["whatsapp_nome_fonte"] = origem
 
         resultado["whatsapp"] = encontrado
         resultado["verificado"] = True

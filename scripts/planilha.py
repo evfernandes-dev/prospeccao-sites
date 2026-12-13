@@ -41,7 +41,7 @@ from site_utils import (
     whatsapp_confirmado,
 )
 from check_whatsapp import verificar as verificar_whatsapp
-from check_whatsapp import numeros_br_candidatos
+from check_whatsapp import com_codigo_pais_br, numeros_br_candidatos
 
 CSV_HEADERS = [
     "Empresa",
@@ -179,7 +179,13 @@ def montar_registro(normalizado):
     detalhe = detalhe_do_lead(presenca, diagnostico)
     if not detalhe and presenca.categoria == "sem_presenca":
         detalhe = limpar(normalizado.get("confirmacao"))
+    nome = "".join(c for c in limpar(normalizado.get("whatsapp_nome")) if c.isprintable())
+    conta = limpar(normalizado.get("whatsapp_conta"))
+    telefone = limpar(normalizado.get("whatsapp"))
+    if nome and conta and conta != com_codigo_pais_br(apenas_digitos(telefone)):
+        nome = f"{nome} (+{conta})"
     return {
+        "whatsapp_nome": texto_seguro(nome),
         "empresa": texto_seguro(normalizado.get("empresa")),
         "whatsapp": texto_seguro(normalizado.get("whatsapp")),
         "whatsapp_status": normalizar_status_whatsapp(
@@ -208,6 +214,8 @@ def _carregar_registros(caminho, somente_sem_site=False):
     campos = {
         "empresa",
         "whatsapp",
+        "whatsapp_nome",
+        "whatsapp_conta",
         "whatsapp_status",
         "whatsapp_evidencia",
         "site",
@@ -225,6 +233,8 @@ def _carregar_registros(caminho, somente_sem_site=False):
             chave = normalizar_chave(chave)
             if chave in {"nome", "nome fantasia", "nome fantasia empresa"}:
                 chave = "empresa"
+            elif chave in {"whatsapp nome", "whatsapp conta"}:
+                chave = chave.replace(" ", "_")
             elif chave in {"site", "website", "url"}:
                 chave = "site"
             elif chave in {"diagnostico", "motivo", "observacao"}:
@@ -279,7 +289,8 @@ def escrever_csv(registros, caminho):
     caminho.parent.mkdir(parents=True, exist_ok=True)
     with caminho.open("w", encoding="utf-8-sig", newline="") as arquivo:
         escritor = csv.writer(arquivo, delimiter=";")
-        escritor.writerow(CSV_HEADERS)
+        incluir_nome = any(r.get("whatsapp_nome") for r in registros)
+        escritor.writerow(CSV_HEADERS + (["Nome WhatsApp"] if incluir_nome else []))
         for registro in registros:
             escritor.writerow(
                 [
@@ -289,6 +300,7 @@ def escrever_csv(registros, caminho):
                     proteger_csv(rotulo_presenca(registro)),
                     proteger_csv(registro.get("detalhe")),
                     proteger_csv(rotulo_oportunidade(registro)),
+                    *([proteger_csv(registro.get("whatsapp_nome"))] if incluir_nome else []),
                 ]
             )
 
@@ -444,6 +456,9 @@ def comando_validar_whatsapp(args):
     for item in dados:
         if not isinstance(item, dict):
             continue
+        campos_perfil = ("whatsapp_conta", "whatsapp_nome", "whatsapp_nome_fonte")
+        for campo in campos_perfil:
+            item[campo] = None
         telefone = (
             item.get("whatsapp")
             or item.get("telefone")
@@ -471,6 +486,8 @@ def comando_validar_whatsapp(args):
             if resultado["whatsapp"] is True:
                 break
         if resultado["whatsapp"] is True:
+            for campo in campos_perfil:
+                item[campo] = resultado.get(campo)
             item["whatsapp_status"] = "whatsapp"
             contagem["whatsapp"] += 1
         elif resultado["whatsapp"] is False:
