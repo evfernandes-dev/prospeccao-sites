@@ -90,6 +90,23 @@ class TestLeituraCSV(unittest.TestCase):
 
 
 class TestXLSX(unittest.TestCase):
+    def test_preserva_aspas_acentos_e_delimitador_no_nome(self):
+        from openpyxl import load_workbook
+
+        with tempfile.TemporaryDirectory() as pasta:
+            entrada = Path(pasta) / "entrada.csv"
+            saida = Path(pasta) / "saida.xlsx"
+            entrada.write_text(
+                'Empresa;Localização\n"Café; ""Dois Irmãos""";Recife\n',
+                encoding="utf-8-sig",
+            )
+
+            csv_formatado.formatar_csv(entrada, saida, abrir=False)
+
+            planilha = load_workbook(saida)["Leads"]
+            self.assertEqual(planilha["A2"].value, 'Café; "Dois Irmãos"')
+            self.assertEqual(planilha["C2"].value, "Recife")
+
     def test_cores_e_resumo(self):
         with tempfile.TemporaryDirectory() as pasta:
             saida = Path(pasta) / "teste.xlsx"
